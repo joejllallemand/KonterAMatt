@@ -1,0 +1,58 @@
+The game's name is Konter & Matt
+
+The game is played with 4 players, two against two, each team sitting opposite of each other.
+
+Card set:
+
+It is played with 32 cards, 9,10,Jack, Queen, King and Ace of the 4 colours.
+Ace is worth 4 points
+King is worth 3 points
+Queen is worth 2 points
+Jack is worth 1 point
+9 and 10 are not worth any points.
+The general order from highest to lowest card is: Ace, King, Queen, Jack, 10, 9
+
+Trump cards and trump rules:
+In each round a different colour is chosen as trump card by the trump selecting player.
+The queen of spades is always trump and called the Matt
+The queen of hearts is always trump and called the High Konter
+The queen of diamonds is always trump and called the Small Konter.
+
+In case of spades, hearts or diamonds being chosen trump, the order from highest to lowest trump are:
+Trump Ace, Queen of Spades, Queen of Hearts, Queen of Diamonds, Trump King, Trump Jack, Trump 10 and Trump 9.
+
+In case of clubs, the order from highest to lowest trump are:
+Trump Ace, Queen of Spades, Queen of Hearts, Queen of Diamonds, Trump King, Trump Queen, Trump Jack, Trump 10 and Trump 9.
+
+Playing a round:
+The giving player plays the first card of the round and clockwise each player plays a card. The following rules apply:
+If trump has been played and it's your turn if you have a trump you must always follow suit. If you don't have a trump you may play any random card.
+If any other color has been played you can either play a trump card or you must follow suit. If you don't have a card of the played colour, you can play any other card.
+Once each player has played a card, the highest played card counts, where trumps always overrule non-trump cards. 
+The team of the player that won the round gets the cards and the winning player will be the next giving player.
+
+In the very first round of a set, the player that owns the queen of spades may call "Matt" but only before he plays his first card. Equally if a player that owns both High and Small Konter may call "Konter"
+If a player has all 3 he may call "Konter & Matt".
+
+
+Playing a set:
+A set means playing 6 rounds of cards and means a whole deck has been played once.
+When the set has been finished, the cards won in all rounds are being summed up to see who has won. In total there are 40 points.
+If your team has more than 21 cards you win. If both teams have exactly 20 points the team of the player that made trump loses.
+
+Playing a game:
+At the start of a game a random player is chosen as the starting player that shuffles the card and deals the cards clockwise in 2 sets of 3 cards each.
+After the first three cards have been distributed, the player left of the dealer chooses trump based on his cards. Once he has chosen trump, the second set of three cards a distributed.
+Then the player that chose trump starts the first round of the set. When the set has ended, the player that chose trump will be the next dealer and the next set starts.
+
+At the beginning of a game, each team has 9 points and whoever goes down to 0 points wins the game.
+The following rules apply: 
+If you win the game your points total get reduced by 1.
+If "Matt" was called, the winner's points total get reduced by an additional point.
+If "Konter" was called, the winner's points total get reduced by an additional point.
+If the winning team was able to catch all rounds in a set, their points total gets reduced by an additional point.
+If the team that made trump was the losing team, it receives as many points as the other team got reduced.
+If there was a draw, the team that made trump loses exactly one point independent of what was called.
+
+
+

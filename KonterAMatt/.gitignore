@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+*.log
+checkpoints/iter_*.pt
+checkpoints/latest.pt

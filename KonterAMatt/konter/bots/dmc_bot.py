@@ -1,0 +1,63 @@
+"""Bot driven by a trained DMC Q-network."""
+from __future__ import annotations
+
+import numpy as np
+import torch
+
+from ..engine import match_call_rule
+from .base import Bot
+
+
+class DMCBot(Bot):
+    name = "dmc"
+
+    def __init__(self, checkpoint_path: str, device: str = "cpu"):
+        from ..rl.model import load_checkpoint
+        self.model, self.meta = load_checkpoint(checkpoint_path, device)
+        self.device = device
+
+    @torch.no_grad()
+    def q_values(self, info) -> np.ndarray:
+        from ..rl.features import encode
+        x = torch.from_numpy(encode(info, info.legal)).to(self.device)
+        return self.model(x).cpu().numpy()
+
+    def act(self, info) -> int:
+        if len(info.legal) == 1:
+            return info.legal[0]
+        forced = match_call_rule(info)
+        if forced is not None:
+            return forced
+        return info.legal[int(np.argmax(self.q_values(info)))]
+
+
+class SearchBot(DMCBot):
+    """Q-network + determinized search: before every card / call it plays out `worlds`
+    random distributions of the hidden cards (consistent with what it has seen) and picks the
+    best action on average. Trump choice (only 3 cards known) uses the network directly."""
+    name = "search"
+
+    def __init__(self, checkpoint_path: str, worlds: int = 40, device: str = "cpu",
+                 seed: int | None = None, belief_path: str | None = None, mix: float = 0.25):
+        super().__init__(checkpoint_path, device)
+        import random
+        self.worlds = worlds
+        self.rng = random.Random(seed)
+        self.mix = mix
+        self.belief = None
+        if belief_path:
+            from ..rl.belief import load_belief
+            self.belief = load_belief(belief_path, device)
+
+    def act(self, info) -> int:
+        from ..engine import PHASE_TRUMP
+        if len(info.legal) == 1:
+            return info.legal[0]
+        forced = match_call_rule(info)
+        if forced is not None:
+            return forced
+        if info.phase == PHASE_TRUMP or self.worlds <= 0:
+            return super().act(info)
+        from ..rl.search import search_action
+        return search_action(self.model, info, self.worlds, self.rng, self.device,
+                             belief=self.belief, mix=self.mix)

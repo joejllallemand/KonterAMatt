@@ -1,0 +1,184 @@
+"""Determinized search ("Perfect Information Monte Carlo") on top of the Q-network.
+
+For a decision of player `me`:
+  1. sample N possible distributions of the unseen cards ("worlds") that are consistent with
+     everything `me` knows: hand sizes, known voids (failed to follow suit / trump) and the
+     queens a player must hold because he called Matt / Konter;
+  2. in every world, play every legal action and finish the deal with the Q-network policy
+     for all four players (each one only using its own information);
+  3. pick the action with the best average final result for `me`'s team.
+
+All rollouts of one decision run in lock-step so every step is one batched network call.
+"""
+from __future__ import annotations
+
+import random
+
+import numpy as np
+import torch
+
+from ..cards import TRUMP_CTX, MATT, HIGH_KONTER, SMALL_KONTER
+from ..engine import Deal, InfoState, PHASE_PLAY, PHASE_CALL
+from .features import encode
+
+
+# ------------------------------------------------------------------ world sampling
+def sample_world(info: InfoState, rng: random.Random,
+                 probs: np.ndarray | None = None) -> list[list[int]] | None:
+    """Random full hands for all seats, consistent with `info` (None if impossible).
+
+    `probs[card, seat]` (from the belief network) makes likely owners more likely to be
+    drawn; hard constraints (voids, hand sizes, called queens) always hold."""
+    me = info.seat
+    ctx = info.ctx
+    others = [s for s in range(4) if s != me]
+    need = {s: 6 - len(info.played_by[s]) for s in others}
+    hands = {s: [] for s in others}
+    unseen = info.unseen()
+    forced = {}
+    if info.matt_caller is not None and info.matt_caller != me:
+        forced[MATT] = info.matt_caller
+    if info.konter_caller is not None and info.konter_caller != me:
+        forced[HIGH_KONTER] = info.konter_caller
+        forced[SMALL_KONTER] = info.konter_caller
+    free = []
+    for c in unseen:
+        s = forced.get(c)
+        if s is not None:
+            hands[s].append(c)
+        else:
+            free.append(c)
+    if any(len(hands[s]) > need[s] for s in others):
+        return None
+    eligible = {c: [s for s in others if not info.voids[s][ctx.eff_suit[c]]] for c in free}
+    rng.shuffle(free)
+    free.sort(key=lambda c: len(eligible[c]))     # most constrained first
+
+    def place(i: int) -> bool:
+        if i == len(free):
+            return True
+        c = free[i]
+        seats = [s for s in eligible[c] if len(hands[s]) < need[s]]
+        if probs is None:
+            rng.shuffle(seats)
+        else:
+            # weighted random order (Efraimidis-Spirakis): first seat ~ probs, rest as fallback
+            seats.sort(key=lambda s: -rng.random() ** (1.0 / max(probs[c, s], 0.01)))
+        for s in seats:
+            hands[s].append(c)
+            if place(i + 1):
+                return True
+            hands[s].pop()
+        return False
+
+    if not place(0):
+        return None
+    out = [[] for _ in range(4)]
+    out[me] = list(info.hand)
+    for s in others:
+        out[s] = hands[s]
+    return out
+
+
+def deal_from_world(info: InfoState, hands: list[list[int]]) -> Deal:
+    """A playable Deal in exactly the public state of `info`, with the given hidden hands."""
+    d = Deal.__new__(Deal)
+    d.dealer = info.dealer
+    d.chooser = info.chooser
+    d.full_hands = [list(h) for h in hands]
+    d.hands = [list(h) for h in hands]
+    d.trump = info.trump
+    d.ctx = TRUMP_CTX[info.trump]
+    d.phase = info.phase
+    d.current = info.current
+    d.trick = list(info.trick)
+    d.trick_no = info.trick_no
+    d.leader = info.leader
+    d.history = list(info.history)
+    d.played = list(info.played)
+    d.played_by = [list(x) for x in info.played_by]
+    d.matt_caller = info.matt_caller
+    d.konter_caller = info.konter_caller
+    d.call_decided = [info.trick_no > 0 or len(info.played_by[s]) > 0 for s in range(4)]
+    if info.phase == PHASE_PLAY:
+        d.call_decided[info.current] = True
+    d.voids = [list(v) for v in info.voids]
+    d.team_points = list(info.team_points)
+    d.team_tricks = list(info.team_tricks)
+    d.result = None
+    d.match_scores = info.match_scores
+    d.record = False
+    d.log = []
+    return d
+
+
+# ------------------------------------------------------------------ rollouts
+@torch.no_grad()
+def rollout(model, deals: list[Deal], device: str = "cpu") -> None:
+    """Finish all deals greedily with the Q-network (in place)."""
+    active = [d for d in deals if not d.done]
+    while active:
+        feats, sizes, legals, todo = [], [], [], []
+        for d in active:
+            legal = d.legal_actions()
+            while len(legal) == 1:
+                d.step(legal[0])
+                if d.done:
+                    break
+                legal = d.legal_actions()
+            if d.done:
+                continue
+            feats.append(encode(d.info(d.current), legal))
+            sizes.append(len(legal))
+            legals.append(legal)
+            todo.append(d)
+        if not todo:
+            break
+        q = model(torch.from_numpy(np.concatenate(feats)).to(device)).float().cpu().numpy()
+        off = 0
+        for d, n, legal in zip(todo, sizes, legals):
+            d.step(legal[int(np.argmax(q[off:off + n]))])
+            off += n
+        active = [d for d in todo if not d.done]
+
+
+def search_values(model, info: InfoState, n_worlds: int, rng: random.Random,
+                  device: str = "cpu", shaping: float = 0.1, belief=None,
+                  mix: float = 0.25) -> tuple[list[int], np.ndarray, int]:
+    """Average final reward (for `info.seat`'s team) of each legal action over sampled worlds.
+    With a `belief` network, worlds are drawn according to its card probabilities, except for
+    a share `mix` of uniformly random worlds (robustness against unusual players)."""
+    legal = list(info.legal)
+    team = info.seat % 2
+    probs = None
+    if belief is not None:
+        from .belief import card_probs
+        probs = card_probs(belief, info, device)
+    sims, idx = [], []
+    worlds = 0
+    for _ in range(n_worlds):
+        w = sample_world(info, rng, None if probs is None or rng.random() < mix else probs)
+        if w is None:
+            continue
+        worlds += 1
+        for k, a in enumerate(legal):
+            d = deal_from_world(info, w)
+            d.step(a)
+            sims.append(d)
+            idx.append(k)
+    rollout(model, sims, device)
+    total = np.zeros(len(legal))
+    for k, d in zip(idx, sims):
+        r = d.result
+        total[k] += r.reward(team) + shaping * (r.team_points[team] - r.team_points[1 - team]) / 40.0
+    return legal, total / max(1, worlds), worlds
+
+
+def search_action(model, info: InfoState, n_worlds: int, rng: random.Random,
+                  device: str = "cpu", belief=None, mix: float = 0.25) -> int:
+    legal, values, worlds = search_values(model, info, n_worlds, rng, device,
+                                          belief=belief, mix=mix)
+    if worlds == 0:
+        x = torch.from_numpy(encode(info, legal)).to(device)
+        return legal[int(torch.argmax(model(x)))]
+    return legal[int(np.argmax(values))]
