@@ -205,6 +205,11 @@ header {
 }
 
 /* ---- phone layout (browser version, no server) */
+.last-btn { display: none; }
+.mini-trick.big-trick { justify-content: center; gap: 8px; margin-top: 6px; }
+.mini-trick.big-trick .mc { width: min(21%, 90px); }
+.mini-trick.big-trick .mc .who { font-size: 12px; margin-top: 3px; }
+@media (max-width: 900px) { .last-btn { display: inline-block; } }
 html, body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
 @media (hover: none) {
   .hand .card.playable:hover { transform: none; }
@@ -212,6 +217,9 @@ html, body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent
   .suit-btn:hover { transform: none; }
 }
 @media (max-width: 600px) {
+  html, body { height: auto; min-height: 100%; }
+  .layout { flex: 1 0 auto; }
+  .prompt .hint { font-size: 12px; }
   :root { --card-w: min(15.5vw, 66px); }
   header { gap: 8px 10px; padding: 8px 10px; }
   .brand { font-size: 20px; }
@@ -219,7 +227,8 @@ html, body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent
   .score .val { font-size: 20px; }
   .score .lbl { font-size: 12px; }
   .trump-box { padding: 4px 8px; font-size: 14px; }
-  .controls { margin-left: 0; width: 100%; gap: 10px; justify-content: space-between; }
+  .controls { margin-left: 0; width: 100%; gap: 8px 10px; justify-content: space-between; flex-wrap: wrap; }
+  .controls .btn { flex: 1 1 auto; }
   .speed { font-size: 12px; }
   .speed input[type=range] { width: 76px; }
   .speed select { font-size: 14px; padding: 6px; }

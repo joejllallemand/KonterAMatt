@@ -30,6 +30,8 @@ const T = {
   deckSimple: 'Einfach',
   slow: 'lues', fast: 'séier',
   lastTrick: 'Leschte Stéch',
+  lastTrickBtn: 'Leschte Streech',
+  noLastTrick: 'Et gouf nach kee Stéch gespillt.',
   log: 'Verlaf',
   chooseTrump: 'Wiel den Tromp',
   chooseTrumpHint: 'Du hues deng éischt dräi Kaarten. Wat gëtt Tromp?',

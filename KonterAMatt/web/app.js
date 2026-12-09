@@ -55,6 +55,8 @@ function initLabels() {
   $('#lblLog').textContent = T.log;
   $('#speed').addEventListener('input', (e) => { speed = parseFloat(e.target.value); });
   $('#btnNew').addEventListener('click', showNewGameModal);
+  $('#btnLast').textContent = T.lastTrickBtn;
+  $('#btnLast').addEventListener('click', showLastTrickModal);
   $('#lblDeck').textContent = T.deck;
   const deckSel = $('#deck');
   deckSel.innerHTML = `<option value="classic">${T.deckClassic}</option><option value="simple">${T.deckSimple}</option>`;
@@ -198,6 +200,16 @@ function renderLastTrick(st) {
   el.innerHTML = st.last_trick.cards.map(([s, c]) =>
     `<div class="mc ${st.last_trick.winner === s ? 'win' : ''}">${cardFace(c)}<div class="who">${seatName(s)}</div></div>`
   ).join('');
+}
+
+// Phone: the side panel is hidden, so the button shows the same "last trick" view in a dialog
+// (while the 4th card of a trick is still on the table this is still the trick before it).
+function showLastTrickModal() {
+  const cards = $('#lastTrick').innerHTML.trim();
+  openModal(`<h2>${T.lastTrick}</h2>
+    ${cards ? `<div class="mini-trick big-trick">${cards}</div>` : `<p class="muted">${T.noLastTrick}</p>`}
+    <div class="actions"><button class="btn" id="btnCloseLast">${T.back}</button></div>`);
+  $('#btnCloseLast').onclick = closeModal;
 }
 
 function banner(text) {
