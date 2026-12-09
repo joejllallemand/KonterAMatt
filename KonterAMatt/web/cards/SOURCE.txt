@@ -1,0 +1,4 @@
+Card images: "Vector Playing Cards" by Byron Knoll and contributors
+https://github.com/notpeter/Vector-Playing-Cards  (originally https://code.google.com/archive/p/vector-playing-cards/)
+License: public domain (optionally WTFPL).
+Rendered from the original SVGs to 334px-wide PNGs with resvg-py.
