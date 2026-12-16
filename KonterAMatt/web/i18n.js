@@ -31,6 +31,7 @@ const T = {
   slow: 'lues', fast: 'séier',
   lastTrick: 'Leschte Stéch',
   lastTrickBtn: 'Leschte Streech',
+  settings: 'Astellungen',
   noLastTrick: 'Et gouf nach kee Stéch gespillt.',
   log: 'Verlaf',
   chooseTrump: 'Wiel den Tromp',

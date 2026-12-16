@@ -57,6 +57,7 @@ function initLabels() {
   $('#btnNew').addEventListener('click', showNewGameModal);
   $('#btnLast').textContent = T.lastTrickBtn;
   $('#btnLast').addEventListener('click', showLastTrickModal);
+  $('#btnMenu').addEventListener('click', showMenuModal);
   $('#lblDeck').textContent = T.deck;
   const deckSel = $('#deck');
   deckSel.innerHTML = `<option value="classic">${T.deckClassic}</option><option value="simple">${T.deckSimple}</option>`;
@@ -205,6 +206,23 @@ function renderLastTrick(st) {
 
 // Phone: the side panel is hidden, so the button shows the same "last trick" view in a dialog
 // (while the 4th card of a trick is still on the table this is still the trick before it).
+// Phone: tempo, deck and "new game" live behind the gear button.
+function showMenuModal() {
+  const sp = $('#speed'), dk = $('#deck');
+  openModal(`<h2>${T.settings}</h2>
+    <label for="mSpeed">${T.speed}</label>
+    <input type="range" id="mSpeed" min="${sp.min}" max="${sp.max}" step="${sp.step}" value="${sp.value}">
+    <label for="mDeck">${T.deck}</label>
+    <select id="mDeck">${dk.innerHTML}</select>
+    <div class="actions"><button class="btn secondary" id="mClose">${T.back}</button>
+      <button class="btn" id="mNew">${T.newGame}</button></div>`);
+  $('#mDeck').value = dk.value;
+  $('#mSpeed').oninput = (e) => { sp.value = e.target.value; sp.dispatchEvent(new Event('input')); };
+  $('#mDeck').onchange = (e) => { dk.value = e.target.value; dk.dispatchEvent(new Event('change')); };
+  $('#mClose').onclick = closeModal;
+  $('#mNew').onclick = showNewGameModal;
+}
+
 function showLastTrickModal() {
   const cards = $('#lastTrick').innerHTML.trim();
   openModal(`<h2>${T.lastTrick}</h2>

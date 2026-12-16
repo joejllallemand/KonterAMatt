@@ -216,64 +216,72 @@ html, body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent
   .hand.my-turn .card.playable:hover { transform: translateY(-6px); }
   .suit-btn:hover { transform: none; }
 }
+/* ---- phone: compact bar, cross-shaped table, moderate cards (like a phone card-game app) */
+.menu-btn { display: none; }
 @media (max-width: 600px) {
-  html, body { height: auto; min-height: 100%; }
-  .layout { flex: 1 0 auto; }
-  .prompt .hint { font-size: 12px; }
-  :root { --card-w: min(15.5vw, 66px); }
-  header { gap: 8px 10px; padding: 8px 10px; }
-  .brand { font-size: 20px; }
-  .score { padding: 2px 8px; gap: 6px; }
-  .score .val { font-size: 20px; }
-  .score .lbl { font-size: 12px; }
-  .trump-box { padding: 4px 8px; font-size: 14px; }
-  .controls { margin-left: 0; width: 100%; gap: 8px 10px; justify-content: space-between; flex-wrap: wrap; }
-  .controls .btn { flex: 1 1 auto; }
-  .speed { font-size: 12px; }
-  .speed input[type=range] { width: 76px; }
-  .speed select { font-size: 14px; padding: 6px; }
-  .btn { padding: 10px 14px; min-height: 44px; font-size: 15px; white-space: nowrap; }
-  .table { min-height: 0; padding: 6px 4px 10px; grid-template-columns: 58px minmax(0, 1fr) 58px; }
-  .nameplate { font-size: 12px; padding: 3px 7px; gap: 4px; }
-  .nameplate .role { display: none; }
-  .seat { gap: 5px; }
-  .banner { font-size: 14px; min-height: 30px; padding: 5px 12px; }
-  .prompt { min-height: 50px; gap: 8px; }
-  .prompt .msg { font-size: 15px; }
-  .suit-btn { padding: 10px 12px; font-size: 15px; min-height: 44px; }
-  /* own hand about 1.8x the size, overlapping just enough to fit the screen */
-  .hand { --hand-w: min(28vw, 118px); padding: 16px 6px 4px; min-height: calc(var(--hand-w) * 1.47); }
-  .hand .card { width: var(--hand-w); }
-  .hand .card + .card { margin-left: min(calc(var(--hand-w) * -.06), calc((100vw - 24px - var(--hand-w)) / (var(--n) - 1) - var(--hand-w))); }
-  .hand .card.is-trump::after { bottom: -7px; height: 5px; }
-  .hand.my-turn .card.playable { transform: translateY(-10px); }
-  .center { gap: 6px; }
-  /* cards on the table about 1.6x, allowed to overlap (own card on top) */
-  .trick { --trick-w: min(24vw, 96px); width: min(100%, calc(var(--trick-w) * 2.95)); height: calc(var(--trick-w) * 2.4); }
-  .slot { width: var(--trick-w); }
-  .slot-1, .slot-3 { z-index: 1; }
+  html, body { height: 100%; }
+  body { height: 100svh; overflow: hidden; }
+  :root { --card-w: 40px; --tw: min(18.5vw, 74px); --hw: min(19vw, 76px); }
+  header { flex-wrap: nowrap; gap: 6px; padding: 6px 8px; }
+  .brand, .controls .speed, #btnNew, #lblTrump { display: none; }
+  .controls { margin-left: auto; gap: 6px; flex: none; }
+  .score { padding: 2px 7px; gap: 4px; }
+  .score .val { font-size: 18px; }
+  .score .lbl { font-size: 11px; }
+  .trump-box { padding: 4px 8px; font-size: 13px; min-width: 0; white-space: nowrap; overflow: hidden; }
+  .btn { padding: 7px 10px; min-height: 40px; font-size: 13px; white-space: nowrap; }
+  .menu-btn { display: inline-flex; align-items: center; justify-content: center; width: 40px; padding: 0; font-size: 20px; }
+
+  .layout { flex: 1; min-height: 0; }
+  .table {
+    min-height: 0; overflow: hidden; padding: 0 0 8px;
+    grid-template-columns: 58px minmax(0, 1fr) 58px;
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
+  }
+  /* opponents: card backs run off the screen edge, names written vertically */
+  .seat-top { flex-direction: column-reverse; gap: 6px; }
+  .seat-top .backs { margin-top: -26px; }
+  .seat-top .backs .back { width: 34px; }
+  .backs.horiz .back + .back { margin-left: -6px; }
+  .seat-left { flex-direction: row-reverse; justify-content: flex-end; }
+  .seat-right { flex-direction: row; justify-content: flex-end; }
+  .seat-left, .seat-right { gap: 4px; }
+  .seat-left .backs { margin-left: -16px; }
+  .seat-right .backs { margin-right: -16px; }
+  .backs.vert .back { width: 40px; }
+  .backs.vert .back + .back { margin-top: -36px; }
+  .seat-left .nameplate, .seat-right .nameplate { writing-mode: vertical-rl; padding: 8px 3px; font-size: 12px; max-height: 190px; }
+  .seat-left .nameplate { transform: rotate(180deg); }
+  .seat .nameplate .role { display: none; }
+  .nameplate { font-size: 12px; padding: 3px 9px; gap: 4px; }
+  .badge { font-size: 10px; padding: 1px 5px; }
+
+  /* the trick: a cross of four places, empty ones drawn as dashed outlines */
+  .center { gap: 6px; justify-content: center; }
+  .trick { width: calc(var(--tw) * 2 + 26px); height: calc(var(--tw) * 1.455 * 3); max-height: 100%; }
+  .slot { width: var(--tw); aspect-ratio: 334 / 486; }
+  .slot:empty { border: 2px dashed rgba(255,255,255,.22); border-radius: 7px; }
+  .slot-0, .slot-2 { left: 50%; transform: translateX(-50%); }
+  .slot-1 { left: 0; top: 50%; transform: translateY(-50%); }
+  .slot-3 { right: 0; top: 50%; transform: translateY(-50%); }
   .slot-0 { z-index: 2; }
-  /* compact header: scores, trump, new game | tempo, deck, last trick */
-  header { flex-wrap: wrap; }
-  .controls { display: contents; }
-  #btnNew { margin-left: auto; flex: 0 1 auto; }
-  .speed #lblDeck, #lblTrump { display: none; }
-  .btn { font-size: 14px; }
-  .speed input[type=range] { width: 64px; }
-  .last-btn { margin-left: auto; }
-  /* partner: name and card backs side by side */
-  .seat-top { flex-direction: row; gap: 8px; }
-  .seat-top .backs .back { width: calc(var(--card-w) * .45); }
-  .prompt { min-height: 40px; padding: 4px; }
-  .banner { min-height: 26px; padding: 3px 12px; }
-  .seat-left .nameplate, .seat-right .nameplate { max-width: 100%; font-size: 10.5px; padding: 3px 4px; }
-  .seat-left .badge, .seat-right .badge { font-size: 9.5px; padding: 1px 4px; }
-  .table { grid-template-columns: 60px minmax(0, 1fr) 60px; }
-  .brand { display: none; }
-  header { gap: 6px 8px; padding: 6px 8px; }
-  .btn { padding: 8px 12px; min-height: 42px; }
+  .banner { font-size: 13px; min-height: 26px; padding: 4px 12px; }
+  .prompt { min-height: 38px; padding: 2px 6px; gap: 6px; }
+  .prompt .msg { font-size: 15px; }
+  .prompt .hint { font-size: 12px; }
+  .suit-btn { padding: 8px 10px; font-size: 14px; min-height: 42px; }
+
+  /* own hand: one row, slight overlap, gold frame when it is your turn */
+  .seat-bottom { gap: 4px; }
+  .hand { padding: 10px 8px 8px; margin: 0 6px; border: 2px solid transparent; border-radius: 12px; min-height: 0; }
+  .hand.my-turn { border-color: var(--gold); box-shadow: 0 0 12px rgba(224,185,60,.35); }
+  .hand .card { width: var(--hw); }
+  .hand .card + .card { margin-left: min(-6px, calc((100vw - 40px - var(--hw)) / (var(--n) - 1) - var(--hw))); }
+  .hand.my-turn .card.playable { transform: translateY(-6px); }
+  .hand .card.is-trump::after { bottom: -5px; height: 3px; }
+
   .modal { padding: 18px 16px; min-width: 0; }
-  .modal select { font-size: 16px; padding: 10px; }
+  .modal select, .modal input[type=range] { width: 100%; font-size: 16px; padding: 10px; }
   .modal .row { gap: 10px; font-size: 14px; }
   .review .rc { width: 44px; }
 }
