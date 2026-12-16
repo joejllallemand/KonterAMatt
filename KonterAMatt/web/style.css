@@ -137,7 +137,7 @@ header {
 .call-btn.none { background: #e6e1d3; color: #222; }
 
 .hand { display: flex; justify-content: center; padding: 18px 10px 4px; min-height: calc(var(--card-w) * 1.6); }
-.hand .card { width: var(--card-w); transition: transform .15s ease, opacity .15s; position: relative; }
+.hand .card { width: var(--card-w); transition: transform .15s ease, opacity .15s; position: relative; isolation: isolate; }
 .hand .card + .card { margin-left: calc(var(--card-w) * -.18); }
 .hand .card.playable { cursor: pointer; }
 .hand .card.playable:hover { transform: translateY(-18px); z-index: 2; }
