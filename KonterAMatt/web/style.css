@@ -141,7 +141,11 @@ header {
 .hand .card + .card { margin-left: calc(var(--card-w) * -.18); }
 .hand .card.playable { cursor: pointer; }
 .hand .card.playable:hover { transform: translateY(-18px); z-index: 2; }
-.hand .card.disabled { filter: brightness(.62) saturate(.6); }
+/* gray out with an overlay, not a CSS filter: iOS Safari draws filtered cards at the wrong place */
+.hand .card.disabled::before {
+  content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background: rgba(20, 30, 25, .45); border-radius: 6% / 4.2%;
+}
 .hand .card.is-trump::after {
   content: ""; position: absolute; left: 6%; right: 6%; bottom: -6px; height: 4px; border-radius: 2px; background: var(--gold);
 }
