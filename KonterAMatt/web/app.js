@@ -116,6 +116,7 @@ function renderHand(st) {
   const playable = new Set(canPlay ? (st.playable || st.legal) : []);
   const myPlayTurn = canPlay && !busy;
   el.className = 'hand' + (myPlayTurn ? ' my-turn' : '');
+  el.style.setProperty('--n', Math.max(2, st.hand.length));   // phone: overlap depends on card count
   el.innerHTML = '';
   for (const c of st.hand) {
     const d = document.createElement('div');

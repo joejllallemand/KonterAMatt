@@ -241,8 +241,37 @@ html, body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent
   .prompt { min-height: 50px; gap: 8px; }
   .prompt .msg { font-size: 15px; }
   .suit-btn { padding: 10px 12px; font-size: 15px; min-height: 44px; }
-  .hand { padding: 14px 4px 4px; min-height: calc(var(--card-w) * 1.65); }
-  .hand .card + .card { margin-left: calc(var(--card-w) * -.08); }
+  /* own hand about 1.8x the size, overlapping just enough to fit the screen */
+  .hand { --hand-w: min(28vw, 118px); padding: 16px 6px 4px; min-height: calc(var(--hand-w) * 1.47); }
+  .hand .card { width: var(--hand-w); }
+  .hand .card + .card { margin-left: min(calc(var(--hand-w) * -.06), calc((100vw - 24px - var(--hand-w)) / (var(--n) - 1) - var(--hand-w))); }
+  .hand .card.is-trump::after { bottom: -7px; height: 5px; }
+  .hand.my-turn .card.playable { transform: translateY(-10px); }
+  .center { gap: 6px; }
+  /* cards on the table about 1.6x, allowed to overlap (own card on top) */
+  .trick { --trick-w: min(24vw, 96px); width: min(100%, calc(var(--trick-w) * 2.95)); height: calc(var(--trick-w) * 2.4); }
+  .slot { width: var(--trick-w); }
+  .slot-1, .slot-3 { z-index: 1; }
+  .slot-0 { z-index: 2; }
+  /* compact header: scores, trump, new game | tempo, deck, last trick */
+  header { flex-wrap: wrap; }
+  .controls { display: contents; }
+  #btnNew { margin-left: auto; flex: 0 1 auto; }
+  .speed #lblDeck, #lblTrump { display: none; }
+  .btn { font-size: 14px; }
+  .speed input[type=range] { width: 64px; }
+  .last-btn { margin-left: auto; }
+  /* partner: name and card backs side by side */
+  .seat-top { flex-direction: row; gap: 8px; }
+  .seat-top .backs .back { width: calc(var(--card-w) * .45); }
+  .prompt { min-height: 40px; padding: 4px; }
+  .banner { min-height: 26px; padding: 3px 12px; }
+  .seat-left .nameplate, .seat-right .nameplate { max-width: 100%; font-size: 10.5px; padding: 3px 4px; }
+  .seat-left .badge, .seat-right .badge { font-size: 9.5px; padding: 1px 4px; }
+  .table { grid-template-columns: 60px minmax(0, 1fr) 60px; }
+  .brand { display: none; }
+  header { gap: 6px 8px; padding: 6px 8px; }
+  .btn { padding: 8px 12px; min-height: 42px; }
   .modal { padding: 18px 16px; min-width: 0; }
   .modal select { font-size: 16px; padding: 10px; }
   .modal .row { gap: 10px; font-size: 14px; }
