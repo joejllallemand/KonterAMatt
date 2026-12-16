@@ -213,7 +213,7 @@ header {
 html, body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
 @media (hover: none) {
   .hand .card.playable:hover { transform: none; }
-  .hand.my-turn .card.playable:hover { transform: translateY(-6px); }
+  .hand.my-turn .card.playable, .hand.my-turn .card.playable:hover { transform: none; }
   .suit-btn:hover { transform: none; }
 }
 /* ---- phone: compact bar, cross-shaped table, moderate cards (like a phone card-game app) */
@@ -277,7 +277,7 @@ html, body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent
   .hand.my-turn { border-color: var(--gold); box-shadow: 0 0 12px rgba(224,185,60,.35); }
   .hand .card { width: var(--hw); }
   .hand .card + .card { margin-left: min(-6px, calc((100vw - 40px - var(--hw)) / (var(--n) - 1) - var(--hw))); }
-  .hand.my-turn .card.playable { transform: translateY(-6px); }
+  .hand.my-turn .card.playable { transform: none; }
   .hand .card.is-trump::after { bottom: -5px; height: 3px; }
 
   .modal { padding: 18px 16px; min-width: 0; }
