@@ -34,7 +34,7 @@ const T = {
   chooseTrump: 'Wiel den Tromp',
   chooseTrumpHint: 'Du hues deng éischt dräi Kaarten. Wat gëtt Tromp?',
   yourTurn: 'Du bass drun – klick eng Kaart.',
-  waiting: (n) => `${n} iwwerluecht…`,
+  waiting: (n) => `${n} iwwerleet…`,
   callQ: 'Wëlls du eppes ruffen?',
   callHint: 'Dat geet nëmmen elo, virun denger éischter Kaart. Spills du direkt eng Kaart, rëffs du näischt.',
   clickToContinue: 'Klick iergendwou (oder Enter), fir de Stéch zouzemaachen.',
