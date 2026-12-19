@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import multiprocessing as mp
 import random
+import re
 import time
 
 import numpy as np
@@ -28,13 +29,18 @@ def make_bot(spec: str, seed: int = 0):
     if kind == "dmc":
         return DMCBot(rest)
     if kind == "search":
-        # search:<ckpt>[:worlds][@<belief ckpt>]
+        # search:<ckpt>[:worlds][~bonus][@<belief ckpt>]   (bonus: see search.PRIOR_BONUS)
         rest, _, belief = rest.partition("@")
+        bonus = None
+        head, _, tail = rest.rpartition("~")
+        if head and re.fullmatch(r"\d+(\.\d+)?", tail):
+            rest, bonus = head, float(tail)
         path, worlds = rest, 40
         head, _, tail = rest.rpartition(":")
         if head and tail.isdigit():
             path, worlds = head, int(tail)
-        return SearchBot(path, worlds=worlds, seed=seed, belief_path=belief or None)
+        return SearchBot(path, worlds=worlds, seed=seed, belief_path=belief or None,
+                         prior_bonus=bonus)
     raise ValueError(spec)
 
 

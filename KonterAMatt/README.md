@@ -72,6 +72,10 @@ Before every card or call, `SearchBot` samples possible distributions of the hid
 consistent with everything seen (hand sizes, voids, cards a caller must hold), plays every legal move
 to the end of the deal with the network in each of them, and picks the move with the best average.
 `SEARCH_WORLDS` in `konter/server/app.py` sets the number of sampled distributions (default 100).
+The network's own favourite gets a head start of `PRIOR_BONUS` (0.2, in `konter/rl/search.py`): the search
+only overrides it when its advantage is larger than that. Otherwise sampling noise lets the search pick
+clearly bad moves in close spots (see `tools/replay_search_noise.py`). Compare bonus values with e.g.
+`--a search:checkpoints\best.pt:100~0.2@checkpoints\belief.pt --b search:checkpoints\best.pt:100~0@checkpoints\belief.pt`.
 
 ### Belief network (who holds which card?)
 
@@ -102,5 +106,5 @@ against the previous generation and against the start network.
 .venv\Scripts\python -m konter.rl.eval_bots --a search:checkpoints\best.pt --b dmc:checkpoints\best.pt --deals 2000
 ```
 
-Bot specs: `heuristic`, `random`, `dmc:<checkpoint>`, `search:<checkpoint>[:worlds][@<belief checkpoint>]`. Every deal is
+Bot specs: `heuristic`, `random`, `dmc:<checkpoint>`, `search:<checkpoint>[:worlds][~bonus][@<belief checkpoint>]`. Every deal is
 played twice with the same cards and swapped seats, so card luck cancels out.

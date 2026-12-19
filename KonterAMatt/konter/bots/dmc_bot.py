@@ -38,10 +38,13 @@ class SearchBot(DMCBot):
     name = "search"
 
     def __init__(self, checkpoint_path: str, worlds: int = 40, device: str = "cpu",
-                 seed: int | None = None, belief_path: str | None = None, mix: float = 0.25):
+                 seed: int | None = None, belief_path: str | None = None, mix: float = 0.25,
+                 prior_bonus: float | None = None):
         super().__init__(checkpoint_path, device)
         import random
+        from ..rl.search import PRIOR_BONUS
         self.worlds = worlds
+        self.prior_bonus = PRIOR_BONUS if prior_bonus is None else prior_bonus
         self.rng = random.Random(seed)
         self.mix = mix
         self.belief = None
@@ -60,4 +63,4 @@ class SearchBot(DMCBot):
             return super().act(info)
         from ..rl.search import search_action
         return search_action(self.model, info, self.worlds, self.rng, self.device,
-                             belief=self.belief, mix=self.mix)
+                             belief=self.belief, mix=self.mix, prior_bonus=self.prior_bonus)

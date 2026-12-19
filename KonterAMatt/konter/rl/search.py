@@ -174,11 +174,23 @@ def search_values(model, info: InfoState, n_worlds: int, rng: random.Random,
     return legal, total / max(1, worlds), worlds
 
 
+# The network's own favourite gets this head start (in reward units) before the search may
+# override it. Without it, sampling noise lets the search pick clearly bad moves when two
+# options are close (e.g. a losing trump instead of a worthless side card): with ~100 worlds
+# the noise of a value is ~0.1, as large as typical real differences. 0 = plain search.
+PRIOR_BONUS = 0.2
+
+
 def search_action(model, info: InfoState, n_worlds: int, rng: random.Random,
-                  device: str = "cpu", belief=None, mix: float = 0.25) -> int:
+                  device: str = "cpu", belief=None, mix: float = 0.25,
+                  prior_bonus: float = PRIOR_BONUS) -> int:
     legal, values, worlds = search_values(model, info, n_worlds, rng, device,
                                           belief=belief, mix=mix)
-    if worlds == 0:
+    with torch.no_grad():
         x = torch.from_numpy(encode(info, legal)).to(device)
-        return legal[int(torch.argmax(model(x)))]
+        net_pick = int(torch.argmax(model(x)))
+    if worlds == 0:
+        return legal[net_pick]
+    values = values.copy()
+    values[net_pick] += prior_bonus
     return legal[int(np.argmax(values))]
