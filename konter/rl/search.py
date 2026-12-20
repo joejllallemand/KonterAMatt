@@ -144,10 +144,12 @@ def rollout(model, deals: list[Deal], device: str = "cpu") -> None:
 
 def search_values(model, info: InfoState, n_worlds: int, rng: random.Random,
                   device: str = "cpu", shaping: float = 0.1, belief=None,
-                  mix: float = 0.25) -> tuple[list[int], np.ndarray, int]:
+                  mix: float = 0.25, per_world: list | None = None
+                  ) -> tuple[list[int], np.ndarray, int]:
     """Average final reward (for `info.seat`'s team) of each legal action over sampled worlds.
     With a `belief` network, worlds are drawn according to its card probabilities, except for
-    a share `mix` of uniformly random worlds (robustness against unusual players)."""
+    a share `mix` of uniformly random worlds (robustness against unusual players).
+    If `per_world` is a list, the (worlds x actions) reward matrix is appended to it."""
     legal = list(info.legal)
     team = info.seat % 2
     probs = None
@@ -168,9 +170,15 @@ def search_values(model, info: InfoState, n_worlds: int, rng: random.Random,
             idx.append(k)
     rollout(model, sims, device)
     total = np.zeros(len(legal))
+    rewards = []
     for k, d in zip(idx, sims):
         r = d.result
-        total[k] += r.reward(team) + shaping * (r.team_points[team] - r.team_points[1 - team]) / 40.0
+        v = r.reward(team) + shaping * (r.team_points[team] - r.team_points[1 - team]) / 40.0
+        total[k] += v
+        rewards.append(v)
+    if per_world is not None:
+        # sims are world-major (each world adds one sim per legal action, in order)
+        per_world.append(np.array(rewards, dtype=float).reshape(worlds, len(legal)))
     return legal, total / max(1, worlds), worlds
 
 
@@ -183,9 +191,12 @@ PRIOR_BONUS = 0.2
 
 def search_action(model, info: InfoState, n_worlds: int, rng: random.Random,
                   device: str = "cpu", belief=None, mix: float = 0.25,
-                  prior_bonus: float = PRIOR_BONUS) -> int:
+                  prior_bonus: float = PRIOR_BONUS, record: list | None = None) -> int:
+    """Search pick. If `record` is a list, a compact description of what other search variants
+    (fewer worlds, other bonus values) would have picked is appended (see decision_record)."""
+    per_world = [] if record is not None else None
     legal, values, worlds = search_values(model, info, n_worlds, rng, device,
-                                          belief=belief, mix=mix)
+                                          belief=belief, mix=mix, per_world=per_world)
     with torch.no_grad():
         x = torch.from_numpy(encode(info, legal)).to(device)
         net_pick = int(torch.argmax(model(x)))
@@ -193,4 +204,31 @@ def search_action(model, info: InfoState, n_worlds: int, rng: random.Random,
         return legal[net_pick]
     values = values.copy()
     values[net_pick] += prior_bonus
-    return legal[int(np.argmax(values))]
+    pick = int(np.argmax(values))
+    if record is not None:
+        record.append(decision_record(info, per_world[0], net_pick, pick))
+    return legal[pick]
+
+
+LOG_WORLDS = (15, 30, 60, 100)
+# 1e-9 = plain search, but exact ties go to the network's favourite (separates real overrides
+# from tie-breaking between equally good moves)
+LOG_BONUSES = (0.0, 1e-9, 0.1, 0.2, 0.3)
+
+
+def decision_record(info: InfoState, matrix: np.ndarray, net_pick: int, pick: int) -> str:
+    """'phase:trick:n_legal:net_pick:actual_pick:W1,W2,..:digits' where digits holds, for every
+    world count W (the first W of the sampled worlds) and every bonus in LOG_BONUSES (inner
+    loop), the index of the action that variant would have picked."""
+    worlds = matrix.shape[0]
+    ws = [w for w in LOG_WORLDS if w < worlds] + [worlds]
+    cum = np.cumsum(matrix, axis=0)            # sequential, like the running total in search_values
+    digits = []
+    for w in ws:
+        base = cum[w - 1] / w
+        for b in LOG_BONUSES:
+            v = base.copy()
+            v[net_pick] += b
+            digits.append(str(int(np.argmax(v))))
+    return (f"{info.phase}:{info.trick_no}:{matrix.shape[1]}:{net_pick}:{pick}:"
+            f"{','.join(map(str, ws))}:{''.join(digits)}")

@@ -48,6 +48,7 @@ class SearchBot(DMCBot):
         self.rng = random.Random(seed)
         self.mix = mix
         self.belief = None
+        self.decision_log = None      # set to a list to record every search decision (eval_bots)
         if belief_path:
             from ..rl.belief import load_belief
             self.belief = load_belief(belief_path, device)
@@ -63,4 +64,5 @@ class SearchBot(DMCBot):
             return super().act(info)
         from ..rl.search import search_action
         return search_action(self.model, info, self.worlds, self.rng, self.device,
-                             belief=self.belief, mix=self.mix, prior_bonus=self.prior_bonus)
+                             belief=self.belief, mix=self.mix, prior_bonus=self.prior_bonus,
+                             record=self.decision_log)

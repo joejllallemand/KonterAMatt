@@ -68,11 +68,14 @@ def _bots(spec_a, spec_b, seed, device):
 
 
 def _worker(job):
-    spec_a, spec_b, deal_ids, device = job if len(job) == 4 else (*job, "cpu")
+    spec_a, spec_b, deal_ids, device, log = (*job, *("cpu", False)[len(job) - 3:])
     import torch
     torch.set_num_threads(1)
     from ..engine import Deal
     a, b = _bots(spec_a, spec_b, deal_ids[0], device)
+    for bot in (a, b):
+        if hasattr(bot, "decision_log"):
+            bot.decision_log = [] if log else None
     out = []
     for i in deal_ids:
         rng = random.Random(1_000_003 * i)
@@ -156,6 +159,10 @@ def main():
     ap.add_argument("--device", default="cpu",
                     help="'cuda' runs the networks on the GPU (all workers share it); the game "
                          "logic stays on the CPU")
+    ap.add_argument("--decision-log",
+                    help="JSON-lines file: for every search decision, what other variants (fewer "
+                         "worlds, other bonus values) would have picked; read with "
+                         "tools/decision_stats.py")
     args = ap.parse_args()
     if args.device != "cpu":
         import torch
@@ -169,22 +176,29 @@ def main():
     if ids:
         # small jobs when saving, so an interruption loses little work
         chunk = 2 if args.save else max(1, len(ids) // (args.workers * 4))
-        jobs = [(args.a, args.b, ids[i:i + chunk], args.device) for i in range(0, len(ids), chunk)]
+        log_on = bool(args.decision_log)
+        jobs = [(args.a, args.b, ids[i:i + chunk], args.device, log_on)
+                for i in range(0, len(ids), chunk)]
         t0, last = time.time(), time.time()
         new = 0
         out = open(args.save, "a", encoding="utf-8") if args.save else None
         if out and not done:
             out.write(json.dumps({"a": args.a, "b": args.b}) + "\n")
+        dlog = open(args.decision_log, "a", encoding="utf-8") if log_on else None
         pool = mp.Pool(args.workers)
         stopped = False
         try:
-            for job, part in zip_jobs(pool, jobs):
+            for job, part, logs in zip_jobs(pool, jobs):
                 for i, pair in zip(job[2], part):
                     done[i] = pair
                     if out:
                         out.write(json.dumps({"id": i, "pair": pair}) + "\n")
                 if out:
                     out.flush()
+                if dlog and logs:
+                    # one line per job: the deals it played and every search decision of bot A / B
+                    dlog.write(json.dumps({"ids": job[2], "a": logs[0], "b": logs[1]}) + "\n")
+                    dlog.flush()
                 new += len(part)
                 if time.time() - last > 300:     # progress every 5 minutes
                     last = time.time()
@@ -202,6 +216,8 @@ def main():
             pool.join()
             if out:
                 out.close()
+            if dlog:
+                dlog.close()
         if stopped:
             print(f"  stopped at {len(done)}/{args.deals} deals - run the same command again to continue",
                   flush=True)
@@ -219,7 +235,11 @@ def zip_jobs(pool, jobs):
 
 
 def _run_job(job):
-    return job, _worker(job)
+    """(job, results, decision logs of bot A and bot B for this job, or None)."""
+    out = _worker(job)
+    a, b = next(iter(_BOT_CACHE.values()))
+    logs = [getattr(a, "decision_log", None), getattr(b, "decision_log", None)]
+    return job, out, logs if any(x is not None for x in logs) else None
 
 
 if __name__ == "__main__":
