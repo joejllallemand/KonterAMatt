@@ -215,12 +215,55 @@ function showMenuModal() {
     <label for="mDeck">${T.deck}</label>
     <select id="mDeck">${dk.innerHTML}</select>
     <div class="actions"><button class="btn secondary" id="mClose">${T.back}</button>
-      <button class="btn" id="mNew">${T.newGame}</button></div>`);
+      <button class="btn" id="mNew">${T.newGame}</button></div>
+    <div class="actions"><button class="btn secondary" id="mPerf">${T.perfBtn}</button></div>`);
   $('#mDeck').value = dk.value;
   $('#mSpeed').oninput = (e) => { sp.value = e.target.value; sp.dispatchEvent(new Event('input')); };
   $('#mDeck').onchange = (e) => { dk.value = e.target.value; dk.dispatchEvent(new Event('change')); };
   $('#mClose').onclick = closeModal;
   $('#mNew').onclick = showNewGameModal;
+  $('#mPerf').onclick = showPerfModal;
+}
+
+// Speed of the KI+ search on this device: one benchmark deal (4x KI+) plus the real games so far.
+// The plain-text block is meant to be copied and pasted back to the developer.
+function perfTable(rows) {
+  const c = T.perfCols;
+  const lbl = (l) => (l === 'all' ? 'Ø' : l === 'call' ? T.callNames[2] + '/' + T.callNames[1] : l);
+  return `<table class="perf"><tr>${c.map((h) => `<th>${h}</th>`).join('')}</tr>${rows.map((r) =>
+    `<tr${r.label === 'all' ? ' class="tot"' : ''}><td>${lbl(r.label)}</td><td>${r.n}</td><td>${r.avgWorlds.toFixed(0)}</td>` +
+    `<td>${r.minWorlds}</td><td>${(r.avgMs / 1000).toFixed(1)} s</td><td>${Math.round(100 * r.capped)}%</td></tr>`).join('')}</table>`;
+}
+function perfText(rows) {
+  return rows.map((r) => `${r.label.padEnd(4)} n=${String(r.n).padStart(3)}  worlds avg ${r.avgWorlds.toFixed(1).padStart(5)}` +
+    ` min ${String(r.minWorlds).padStart(3)} max ${String(r.maxWorlds).padStart(3)}  ${r.avgMs.toFixed(0).padStart(5)} ms` +
+    `  ${r.worldsPerSec.toFixed(1).padStart(5)} worlds/s  capped ${Math.round(100 * r.capped)}%`).join('\n');
+}
+async function showPerfModal() {
+  openModal(`<h2>${T.perfTitle}</h2><p class="muted">${T.perfRunning}</p><div class="spinner">…</div>`);
+  let bench, game;
+  try { [bench, game] = [await api('/api/bench'), await api('/api/perf')]; }
+  catch (e) {
+    openModal(`<h2>${T.perfTitle}</h2><p>${e.message}</p><div class="actions"><button class="btn" id="pBack">${T.back}</button></div>`);
+    $('#pBack').onclick = closeModal; return;
+  }
+  const text = [`Konter a Matt KI+ speed test, ${new Date().toISOString()}`,
+    `device: ${bench.agent}`, `cores: ${bench.cores}  budget ${bench.budgetMs} ms, max ${bench.maxWorlds} worlds, bonus ${bench.priorBonus}`,
+    `benchmark (${bench.deals} deals, 4x KI+, ${bench.seconds.toFixed(0)} s):`, perfText(bench.rows),
+    `real games this session:`, game.rows.length ? perfText(game.rows) : '-'].join('\n');
+  openModal(`<h2>${T.perfTitle}</h2>
+    <h3>${T.perfBench}</h3>${perfTable(bench.rows)}
+    <h3>${T.perfGame}</h3>${game.rows.length ? perfTable(game.rows) : `<p class="muted">${T.perfNoGame}</p>`}
+    <textarea id="pText" class="perf-text" readonly rows="6">${text}</textarea>
+    <div class="actions"><button class="btn secondary" id="pCopy">${T.perfCopy}</button>
+      <button class="btn" id="pBack">${T.back}</button></div>`, true);
+  $('#pBack').onclick = closeModal;
+  $('#pCopy').onclick = async () => {
+    const ta = $('#pText');
+    try { await navigator.clipboard.writeText(ta.value); }
+    catch (e) { ta.select(); try { document.execCommand('copy'); } catch (e2) {} }
+    $('#pCopy').textContent = T.perfCopied;
+  };
 }
 
 function showLastTrickModal() {

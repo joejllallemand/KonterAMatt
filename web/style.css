@@ -289,3 +289,14 @@ html, body { overscroll-behavior: none; -webkit-tap-highlight-color: transparent
   .modal .row { gap: 10px; font-size: 14px; }
   .review .rc { width: 44px; }
 }
+
+/* ---- speed measurement (settings menu) */
+.modal h3 { margin: 14px 0 6px; font-size: 13px; text-transform: uppercase; letter-spacing: .6px; color: #6b6455; }
+.modal table.perf { border-collapse: collapse; width: 100%; font-size: 14px; font-variant-numeric: tabular-nums; }
+.modal table.perf th { font-size: 12px; font-weight: 600; color: #6b6455; text-align: right; padding: 3px 6px; }
+.modal table.perf td { text-align: right; padding: 3px 6px; border-top: 1px dashed #e0d9c8; }
+.modal table.perf th:first-child, .modal table.perf td:first-child { text-align: left; }
+.modal table.perf tr.tot td { font-weight: 700; border-top: 1px solid #bbb; }
+.modal .perf-text { width: 100%; margin-top: 12px; font: 11px/1.4 ui-monospace, Consolas, monospace; color: #333;
+  background: #f1ece0; border: 1px solid #d8d1c0; border-radius: 6px; padding: 6px; resize: vertical; white-space: pre; }
+.modal .spinner { font-size: 28px; text-align: center; animation: pulse 1.4s ease-in-out infinite; }

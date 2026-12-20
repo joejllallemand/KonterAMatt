@@ -733,9 +733,57 @@ function rollout(deals) {
   }
 }
 
+// ------------------------------------------------------------------ speed measurement
+// Every KI+ decision is recorded: how many worlds the search managed within its time budget.
+// PERF.game = decisions in real games since the page was opened; runBenchmark() plays one deal
+// with four KI+ bots (as in a real game) and reports the same numbers for that deal alone.
+const PERF = {
+  game: [], sink: null,
+  record(m) { (this.sink || this.game).push(m); if (this.game.length > 2000) this.game.shift(); },
+};
+
+function perfSummary(moves) {
+  const rows = [];
+  const line = (label, ms) => {
+    if (!ms.length) return;
+    const w = ms.map((m) => m.worlds), t = ms.map((m) => m.ms);
+    const avg = (a) => a.reduce((x, y) => x + y, 0) / a.length;
+    rows.push({ label, n: ms.length, avgWorlds: avg(w), minWorlds: Math.min(...w), maxWorlds: Math.max(...w),
+      avgMs: avg(t), capped: ms.filter((m) => m.capped).length / ms.length,
+      worldsPerSec: 1000 * w.reduce((x, y) => x + y, 0) / Math.max(1, t.reduce((x, y) => x + y, 0)) });
+  };
+  for (let t = 0; t < 6; t++) line(`${t + 1}`, moves.filter((m) => m.trick === t && m.phase === PHASE_PLAY));
+  line('call', moves.filter((m) => m.phase === PHASE_CALL));
+  line('all', moves);
+  return rows;
+}
+
+function runBenchmark(deals = 1) {
+  const moves = [];
+  PERF.sink = moves;
+  const t0 = Date.now();
+  try {
+    for (let k = 0; k < deals; k++) {
+      const d = new Deal(k % 4, Math.random);
+      d.match_scores = [9, 9];
+      const bots = [0, 1, 2, 3].map(() => new SearchBot());
+      while (!d.done) d.step(bots[d.current].act(d.info(d.current)));
+    }
+  } finally { PERF.sink = null; }
+  const b = new SearchBot();
+  return { rows: perfSummary(moves), seconds: (Date.now() - t0) / 1000, deals,
+    budgetMs: b.budgetMs, maxWorlds: b.maxWorlds, priorBonus: b.priorBonus,
+    cores: (typeof navigator !== 'undefined' && navigator.hardwareConcurrency) || null,
+    agent: (typeof navigator !== 'undefined' && navigator.userAgent) || 'node' };
+}
+
 class SearchBot extends DMCBot {
   // On a phone the number of sampled worlds is limited by time instead of fixed at 100.
-  constructor(maxWorlds = 100, budgetMs = 2500, mix = 0.25) { super(); this.maxWorlds = maxWorlds; this.budgetMs = budgetMs; this.mix = mix; }
+  // priorBonus: the network's own favourite gets this head start (reward units) before the search may
+  // override it, so sampling noise cannot pick clearly bad moves in close spots (rl/search.py PRIOR_BONUS).
+  constructor(maxWorlds = 100, budgetMs = 2500, mix = 0.25, priorBonus = 0.2) {
+    super(); this.maxWorlds = maxWorlds; this.budgetMs = budgetMs; this.mix = mix; this.priorBonus = priorBonus;
+  }
   act(info) {
     if (info.legal.length === 1) return info.legal[0];
     const f = matchCallRule(info);
@@ -761,7 +809,11 @@ class SearchBot extends DMCBot {
         total[idx[i]] += rewardOf(r, team) + 0.1 * (r.team_points[team] - r.team_points[1 - team]) / 40;
       });
     }
-    if (!worlds) return super.act(info);
+    PERF.record({ trick: info.trick_no, phase: info.phase, worlds, ms: Date.now() - t0,
+      capped: tries >= this.maxWorlds, budget: this.budgetMs, max: this.maxWorlds });
+    const netPick = argmax(this.q_values(info));
+    if (!worlds) return legal[netPick];
+    total[netPick] += this.priorBonus * worlds;   // totals are sums over worlds
     return legal[argmax(total)];
   }
 }
@@ -898,5 +950,5 @@ class Session {
 
 if (typeof module !== 'undefined') {
   module.exports = { Deal, Match, HeuristicBot, RandomBot, DMCBot, SearchBot, Session, NETS, MLP, encode, encodeBelief,
-    cardProbs, TRUMP_CTX, sortHand, INPUT_DIM, BELIEF_IN, mulberry32 };
+    cardProbs, TRUMP_CTX, sortHand, INPUT_DIM, BELIEF_IN, mulberry32, PERF, perfSummary, runBenchmark };
 }

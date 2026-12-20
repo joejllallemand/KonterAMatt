@@ -34,6 +34,8 @@ async function handle(path, body) {
       const f = []; session.run_bots(f, 1); return respond(f);
     }
     case '/api/next': { need(); const f = []; session.next_deal(f); return respond(f); }
+    case '/api/perf': return { rows: perfSummary(PERF.game) };
+    case '/api/bench': if (!NETS.q) throw new HttpError(400, 'no AI nets'); return runBenchmark(2);
   }
   throw new HttpError(404, 'not found');
 }
