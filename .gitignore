@@ -12,3 +12,6 @@ checkpoints/log.csv
 checkpoints_v2/
 distill/
 distill_r2/
+
+# Validation runs (tools/validate_search_bonus.bat)
+validation/

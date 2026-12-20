@@ -51,22 +51,36 @@ def setup(lily_call: int, du_call: int, scores=(9, 6)) -> Deal:
     return d
 
 
+BONUSES = (0.0, 0.1, 0.2, 0.3)   # head start for the network's move (search.PRIOR_BONUS)
+
+
 def main(runs: int = 100) -> None:
+    import torch
+    torch.set_num_threads(1)
     dmc = DMCBot(os.path.join(CK, "best.pt"))
     sb = SearchBot(os.path.join(CK, "best.pt"), worlds=100,
                    belief_path=os.path.join(CK, "belief.pt"))
+    print(f"Share of the bad card J♦ ({runs} runs per cell), per head-start bonus for the network's move")
     for lily_call in (0, 2):          # 0 = no call, 2 = Konter
         for du_call in (0, 1):        # 0 = no call, 1 = Matt
             info = setup(lily_call, du_call).info(2)
             q = dmc.q_values(info)
+            net_card = info.legal[int(np.argmax(q))]
             print(f"Lily call={lily_call} Du call={du_call} "
-                  f"legal={[card_name(c) for c in info.legal]} network Q={np.round(q, 3)}")
+                  f"legal={[card_name(c) for c in info.legal]} network Q={np.round(q, 3)} "
+                  f"-> network plays {card_name(net_card)}", flush=True)
             for n in (15, 30, 60, 100):
-                cnt = collections.Counter()
+                cnt = {b: collections.Counter() for b in BONUSES}
                 for i in range(runs):
+                    # same sampled worlds for every bonus, so the columns are directly comparable
                     legal, v, _ = search_values(sb.model, info, n, random.Random(i), belief=sb.belief)
-                    cnt[card_name(legal[int(np.argmax(v))])] += 1
-                print(f"   worlds={n:3d}: search picks {dict(cnt)}")
+                    for b in BONUSES:
+                        vb = v.copy()
+                        vb[legal.index(net_card)] += b
+                        cnt[b][card_name(legal[int(np.argmax(vb))])] += 1
+                jd = card_name(parse_cards("JD")[0])
+                cells = "  ".join(f"bonus {b}: J♦ {cnt[b][jd]:3d}/{runs}" for b in BONUSES)
+                print(f"   worlds={n:3d}:  {cells}", flush=True)
 
 
 if __name__ == "__main__":
