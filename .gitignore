@@ -5,3 +5,10 @@ __pycache__/
 *.log
 checkpoints/iter_*.pt
 checkpoints/latest.pt
+
+# Local training outputs
+checkpoints/*_backup.pt
+checkpoints/log.csv
+checkpoints_v2/
+distill/
+distill_r2/
