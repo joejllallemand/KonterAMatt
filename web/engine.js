@@ -591,10 +591,14 @@ class MLP {
   }
 }
 const NETS = { q: null, belief: null };
+// "Expert": the newly trained network (g3_all, same size as Medium) + its belief network, loaded only when used.
+// The wider 4x1024 network (qnet_wide.json, belief_wide.json) is kept in web/ for later but not used.
+const NETS_EXPERT = { q: null, belief: null };
 
 // ================================================================== DMC / search bots
 class DMCBot {
-  q_values(info) { return NETS.q.forward(encode(info, info.legal), info.legal.length); }
+  constructor(nets = NETS) { this.nets = nets; }
+  q_values(info) { return this.nets.q.forward(encode(info, info.legal), info.legal.length); }
   act(info) {
     if (info.legal.length === 1) return info.legal[0];
     const f = matchCallRule(info);
@@ -638,9 +642,9 @@ function encodeBelief(info) {
   });
   return x;
 }
-function cardProbs(info) {   // probs[card][absolute seat]
+function cardProbs(info, belief = NETS.belief) {   // probs[card][absolute seat]
   const [hidden, mask] = eligibility(info);
-  const logits = NETS.belief.forward(encodeBelief(info), 1);
+  const logits = belief.forward(encodeBelief(info), 1);
   const out = Array.from({ length: 24 }, () => [0, 0, 0, 0]);
   for (let c = 0; c < 24; c++) {
     if (!hidden[c]) continue;
@@ -711,7 +715,7 @@ function dealFromWorld(info, hands) {
   return d;
 }
 
-function rollout(deals) {
+function rollout(deals, qnet = NETS.q) {
   let active = deals.filter((d) => !d.done);
   while (active.length) {
     const todo = [], legals = [];
@@ -726,7 +730,7 @@ function rollout(deals) {
     const X = new Float32Array(rows * INPUT_DIM);
     let r = 0;
     todo.forEach((d, k) => { encodeInto(d.info(d.current), legals[k], X, r); r += legals[k].length; });
-    const q = NETS.q.forward(X, rows);
+    const q = qnet.forward(X, rows);
     let off = 0;
     todo.forEach((d, k) => { const n = legals[k].length; d.step(legals[k][argmax(q, off, n)]); off += n; });
     active = todo.filter((d) => !d.done);
@@ -781,8 +785,8 @@ class SearchBot extends DMCBot {
   // On a phone the number of sampled worlds is limited by time instead of fixed at 100.
   // priorBonus: the network's own favourite gets this head start (reward units) before the search may
   // override it, so sampling noise cannot pick clearly bad moves in close spots (rl/search.py PRIOR_BONUS).
-  constructor(maxWorlds = 100, budgetMs = 2500, mix = 0.25, priorBonus = 0.2) {
-    super(); this.maxWorlds = maxWorlds; this.budgetMs = budgetMs; this.mix = mix; this.priorBonus = priorBonus;
+  constructor(maxWorlds = 100, budgetMs = 2500, mix = 0.25, priorBonus = 0.2, nets = NETS) {
+    super(nets); this.maxWorlds = maxWorlds; this.budgetMs = budgetMs; this.mix = mix; this.priorBonus = priorBonus;
   }
   act(info) {
     if (info.legal.length === 1) return info.legal[0];
@@ -790,7 +794,7 @@ class SearchBot extends DMCBot {
     if (f !== null) return f;
     if (info.phase === PHASE_TRUMP) return super.act(info);
     const legal = info.legal.slice(), team = info.seat % 2;
-    const probs = NETS.belief ? cardProbs(info) : null;
+    const probs = this.nets.belief ? cardProbs(info, this.nets.belief) : null;
     const total = new Array(legal.length).fill(0);
     const t0 = Date.now();
     let worlds = 0, tries = 0;
@@ -803,7 +807,7 @@ class SearchBot extends DMCBot {
         worlds++;
         legal.forEach((a, k) => { const d = dealFromWorld(info, w); d.step(a); sims.push(d); idx.push(k); });
       }
-      rollout(sims);
+      rollout(sims, this.nets.q);
       sims.forEach((d, i) => {
         const r = d.result;
         total[idx[i]] += rewardOf(r, team) + 0.1 * (r.team_points[team] - r.team_points[1 - team]) / 40;
@@ -830,10 +834,13 @@ class HttpError extends Error { constructor(status, detail) { super(detail); thi
 function availableBots() {
   const bots = [];
   if (NETS.q) {
-    bots.push({ id: 'search', label: 'KI+ (rechent viraus)' });
-    bots.push({ id: 'dmc', label: 'KI' });
+    bots.push({ id: 'expert', label: 'Expert' });   // newest network (g3_all) + search
+    bots.push({ id: 'search', label: 'Medium' });   // previous network + search
+    bots.push({ id: 'dmc', label: 'Einfach' });     // previous network, no search
   }
-  bots.push({ id: 'heuristic', label: 'Regelen' }, { id: 'random', label: 'Zoufall' });
+  // Rule-based and random bots are no longer offered. They stay in makeBot() so older saved games
+  // still load, and the rule bot remains the fallback when the networks cannot be loaded.
+  if (!bots.length) bots.push({ id: 'heuristic', label: 'Regelen' });
   return bots;
 }
 function makeBot(id) {
@@ -841,7 +848,9 @@ function makeBot(id) {
   if (id === 'random') return new RandomBot();
   if (id === 'dmc' && NETS.q) return new DMCBot();
   if (id === 'search' && NETS.q) return new SearchBot();
-  if ((id === 'dmc' || id === 'search') && !NETS.q) return new HeuristicBot();   // nets failed to load
+  if (id === 'expert' && NETS_EXPERT.q) return new SearchBot(100, 2500, 0.25, 0.2, NETS_EXPERT);
+  if (id === 'expert' && NETS.q) return new SearchBot();   // expert nets failed to load: normal KI+
+  if ((id === 'dmc' || id === 'search' || id === 'expert') && !NETS.q) return new HeuristicBot();   // nets failed to load
   throw new HttpError(400, `unknown bot ${id}`);
 }
 
@@ -949,6 +958,6 @@ class Session {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { Deal, Match, HeuristicBot, RandomBot, DMCBot, SearchBot, Session, NETS, MLP, encode, encodeBelief,
+  module.exports = { Deal, Match, HeuristicBot, RandomBot, DMCBot, SearchBot, Session, NETS, NETS_EXPERT, MLP, encode, encodeBelief,
     cardProbs, TRUMP_CTX, sortHand, INPUT_DIM, BELIEF_IN, mulberry32, PERF, perfSummary, runBenchmark };
 }

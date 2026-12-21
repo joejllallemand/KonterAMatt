@@ -114,7 +114,7 @@ def deal_from_world(info: InfoState, hands: list[list[int]]) -> Deal:
 
 # ------------------------------------------------------------------ rollouts
 @torch.no_grad()
-def rollout(model, deals: list[Deal], device: str = "cpu") -> None:
+def rollout_reference(model, deals: list[Deal], device: str = "cpu") -> None:
     """Finish all deals greedily with the Q-network (in place)."""
     active = [d for d in deals if not d.done]
     while active:
@@ -140,6 +140,10 @@ def rollout(model, deals: list[Deal], device: str = "cpu") -> None:
             d.step(legal[int(np.argmax(q[off:off + n]))])
             off += n
         active = [d for d in todo if not d.done]
+
+
+# Same moves as rollout_reference, encoding straight from the Deal (no InfoState copy).
+from .fastfeat import rollout  # noqa: E402
 
 
 def search_values(model, info: InfoState, n_worlds: int, rng: random.Random,

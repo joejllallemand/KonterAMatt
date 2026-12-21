@@ -384,7 +384,7 @@ function closeModal() { $('#overlay').hidden = true; }
 async function showNewGameModal() {
   let bots = [];
   try { bots = await api('/api/bots'); } catch (e) { bots = [{ id: 'heuristic', label: 'Regelen' }]; }
-  const opts = bots.map((b) => `<option value="${b.id}">${b.label}</option>`).join('');
+  const opts = bots.map((b) => `<option value="${b.id}"${b.default ? ' selected' : ''}>${b.label}</option>`).join('');
   openModal(`
     <h2>${T.newGameTitle}</h2>
     <p class="muted">${T.goal}</p>
