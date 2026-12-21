@@ -69,6 +69,7 @@ const T = {
   calledBadge: (c) => c,
   rulesHint: 'Faarf bekennen oder trompen; bei Tromp muss Tromp bekannt ginn.',
   countYourself: 'Selwer zielen',
+  expertHint: 'Expert: dat nei trainéiert Netz, sou séier wéi Medium. Beim éischte Spill gi nach ronn 5 MB erofgelueden.',
   countYourselfHint: 'Just de leschte Stéch ass ze gesinn; de Punkte-Stand vum Spill an de Verlaf vun de gespillte Kaarte bleiwe verstoppt bis d\'Spill eriwwer ass. D\'Punkte vun engem Stéch gesäis du nëmmen, wann e gemaach gëtt.',
   hiddenPoints: '?',
   reviewTricks: 'Stéch kucken',

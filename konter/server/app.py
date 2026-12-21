@@ -24,20 +24,24 @@ HUMAN = 0
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 STATIC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
 CHECKPOINT_DIR = os.path.join(ROOT, "checkpoints")
-SEARCH_WORLDS = 100   # sampled card distributions per decision of the "KI+" bot (~0.2 s each)
-# If checkpoints/belief.pt exists, "KI+" draws the distributions with the belief network
+SEARCH_WORLDS = 100   # sampled card distributions per search decision (Expert and Medium)
+# Expert = checkpoints/expert.pt (+ belief_expert.pt), Medium = best.pt (+ belief.pt), both with search;
+# Einfach = best.pt without search. The search draws the distributions with the belief network
 # (who probably holds which card, judged from how everyone played); 25% stay purely random.
+# checkpoints/expert_wide.pt (4x1024) is kept for later experiments and is not offered.
+BELIEF_FOR = {"expert.pt": "belief_expert.pt", "best.pt": "belief.pt"}
 
 
 def available_bots() -> list[dict]:
+    """Difficulty levels; "default" marks the preselected one in the new-game dialog."""
     bots = []
+    if os.path.exists(os.path.join(CHECKPOINT_DIR, "expert.pt")):
+        bots.append(dict(id="search:expert.pt", label="Expert"))
     if os.path.exists(os.path.join(CHECKPOINT_DIR, "best.pt")):
-        # strongest first (= default in the new-game dialog)
-        bots.append(dict(id="search:best.pt", label="KI+ (rechent viraus)"))
-    for name in ("best.pt", "latest.pt"):
-        if os.path.exists(os.path.join(CHECKPOINT_DIR, name)):
-            bots.append(dict(id=f"dmc:{name}", label=f"KI ({name[:-3]})"))
-    bots += [dict(id="heuristic", label="Regelen"), dict(id="random", label="Zoufall")]
+        bots.append(dict(id="search:best.pt", label="Medium", default=True))
+        bots.append(dict(id="dmc:best.pt", label="Einfach"))
+    if not bots:   # no networks: the rule bot keeps the game playable
+        bots.append(dict(id="heuristic", label="Regelen"))
     return bots
 
 
@@ -53,7 +57,7 @@ def make_bot(bot_id: str):
     if bot_id.startswith("search:"):
         from ..bots.dmc_bot import SearchBot
         path = os.path.join(CHECKPOINT_DIR, os.path.basename(bot_id[7:]))
-        belief = os.path.join(CHECKPOINT_DIR, "belief.pt")
+        belief = os.path.join(CHECKPOINT_DIR, BELIEF_FOR.get(os.path.basename(bot_id[7:]), "belief.pt"))
         return SearchBot(path, worlds=SEARCH_WORLDS,
                          belief_path=belief if os.path.exists(belief) else None)
     raise HTTPException(400, f"unknown bot {bot_id}")

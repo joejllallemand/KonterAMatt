@@ -1,6 +1,10 @@
-"""Re-export the trained networks for the browser version (run from KonterAMatt/ after retraining):
+"""Re-export the trained networks for the browser version (run from the repository root after retraining):
 
-  python web/export_nets.py      -> web/qnet.json, web/belief.json  (fp16 weights, base64)
+  python web/export_nets.py
+    checkpoints/best.pt + belief.pt               -> web/qnet.json, web/belief.json         (Medium, Einfach)
+    checkpoints/expert.pt + belief_expert.pt      -> web/qnet_expert.json, belief_expert.json (Expert)
+    checkpoints/expert_wide.pt + belief_expert.pt -> web/qnet_wide.json, belief_wide.json     (kept, not used)
+  fp16 weights, base64.
 """
 import base64, json, os, sys
 import numpy as np
@@ -25,3 +29,9 @@ def dump(model, name):
 
 dump(load_checkpoint("checkpoints/best.pt")[0], "qnet")
 dump(load_belief("checkpoints/belief.pt"), "belief")
+if os.path.exists("checkpoints/expert.pt"):
+    dump(load_checkpoint("checkpoints/expert.pt")[0], "qnet_expert")
+    dump(load_belief("checkpoints/belief_expert.pt"), "belief_expert")
+if os.path.exists("checkpoints/expert_wide.pt"):
+    dump(load_checkpoint("checkpoints/expert_wide.pt")[0], "qnet_wide")
+    dump(load_belief("checkpoints/belief_expert.pt"), "belief_wide")

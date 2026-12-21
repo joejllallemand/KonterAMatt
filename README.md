@@ -11,9 +11,18 @@ py -m venv .venv                                    # one-time setup
 .venv\Scripts\python -m konter.play_cli    # text-mode game (rule checking)
 ```
 
-In **Nei Partie** choose the bot for your partner and for the opponents:
-`KI+ (rechent viraus)` (learned network + search, strongest, default), `KI (best)` / `KI (latest)`
-(learned network only), `Regelen` (rule-based), `Zoufall` (random).
+In **Nei Partie** choose the difficulty of your partner and of the opponents:
+
+| Level | What plays | Files |
+|---|---|---|
+| **Expert** | newest network (Dec 2026 expert iteration) + search | `checkpoints/expert.pt`, `belief_expert.pt` |
+| **Medium** (default) | previous network + search | `checkpoints/best.pt`, `belief.pt` |
+| **Einfach** | previous network alone, no search | `checkpoints/best.pt` |
+
+Expert and Medium think equally long. Against Medium, Expert wins +0.085 match points per deal;
+as networks without search the new one is +0.166 per deal stronger. The rule-based bot is only used
+when no network can be loaded. A wider 4x1024 network (`checkpoints/expert_wide.pt`) is kept for later
+but not offered: it is ~3.6x slower per move.
 Card faces: **Klassesch** (public-domain "Vector Playing Cards" by Byron Knoll, see `static/cards/SOURCE.txt`)
 or **Einfach** (drawn in code), switchable in the header.
 The bots get random Luxembourgish names each game. With **Selwer zielen** (count yourself, on by default)
@@ -27,7 +36,9 @@ until the deal ends. After each deal, **Stéch kucken** shows all 6 tricks (who 
 | `konter/cards.py` | cards, points, trump orders (clubs has the extra trump queen) |
 | `konter/engine.py` | rules: dealing, trump choice, calls, follow rules, scoring, match |
 | `konter/bots/` | `HeuristicBot` (rules of thumb), `RandomBot`, `DMCBot` (learned), `SearchBot` (learned + search) |
-| `konter/rl/` | feature encoding, Q-network, batched self-play, training, search, evaluation |
+| `konter/rl/` | feature encoding (`fastfeat.py`), Q-network, self-play, training, search, belief network, expert iteration (`gen_search.py`, `dist_train.py`), evaluation |
+| `web/` | browser version (no server, phone-friendly), published to GitHub Pages |
+| `docs/` | how the networks work and are trained; results of the Dec 2026 training run |
 | `konter/server/` | FastAPI server + static web client (SVG cards, Luxembourgish texts in `static/i18n.js`) |
 | `tests/` | rule and RL tests (`.venv\Scripts\python -m pytest`) |
 
@@ -56,7 +67,12 @@ Reward per deal = own score reduction + opponent score increase (+ a small bonus
 ```
 
 `checkpoints/log.csv` records loss and evaluation against the rule-based bot (average match points
-won per deal, deal win rate). `best.pt` is the checkpoint with the best evaluation so far.
+won per deal, deal win rate). The learning rate decays (cosine, `--lr-end`) over the time budget: at a
+constant rate the end of a run is noisy, and that noise cost ~0.1 match points per deal. The "best"
+checkpoint picked by the evaluation against the rule bot is mostly luck; compare candidates with duplicate
+deals instead (see *Comparing bots*).
+
+This was the first stage. The current networks come from expert iteration on top of it (below).
 
 ### Strategy features
 
@@ -74,7 +90,9 @@ to the end of the deal with the network in each of them, and picks the move with
 `SEARCH_WORLDS` in `konter/server/app.py` sets the number of sampled distributions (default 100).
 The network's own favourite gets a head start of `PRIOR_BONUS` (0.2, in `konter/rl/search.py`): the search
 only overrides it when its advantage is larger than that. Otherwise sampling noise lets the search pick
-clearly bad moves in close spots (see `tools/replay_search_noise.py`). Compare bonus values with e.g.
+clearly bad moves in close spots (see `tools/replay_search_noise.py`). Validated in Dec 2026 on 20,000
+duplicate deals each: at 30 worlds (slow phone) bonus 0.1 / 0.2 / 0.3 gain +0.05 / +0.08 / +0.06 match points
+per deal over no bonus; at 100 worlds 0.2 changes nothing (-0.007 +- 0.008). Compare bonus values with e.g.
 `--a search:checkpoints\best.pt:100~0.2@checkpoints\belief.pt --b search:checkpoints\best.pt:100~0@checkpoints\belief.pt`.
 
 ### Belief network (who holds which card?)
@@ -96,9 +114,35 @@ probabilities (25% of them stay purely random as a safety net). Measured gain of
 .venv\Scripts\python -m konter.rl.distill --init checkpoints\best.pt --hours 5 --out distill
 ```
 
-Each generation the search plays deals and rates every legal move; the network is trained to predict
-these ratings (plus ordinary self-play outcomes). `distill/log.txt` lists every generation's result
-against the previous generation and against the start network.
+This older version (small rounds, plain loss) is superseded by the two scripts below. The search is much
+stronger than the network alone, so the search labels positions and the network learns to predict its
+judgement. One round:
+
+```powershell
+# search data: every legal move of every decision rated by the search (GPU in every worker, resumable)
+.venv\Scripts\python -m konter.rl.gen_search --net checkpoints\expert.pt --belief checkpoints\belief_expert.pt --deals 60000 --first-id 3000000 --out data\gen4
+# training: value error + 30x error on the differences between moves + self-play anchor; best held-out snapshot kept
+.venv\Scripts\python -m konter.rl.dist_train --data data\gen1,data\gen2,data\gen3,data\gen4 --init checkpoints\expert.pt --epochs 6 --out runs\next
+# belief network for the new network
+.venv\Scripts\python -m konter.rl.belief --policy runs\next\ema.pt --deals 150000 --out runs\belief_next.pt
+```
+
+Three rounds of 60,000 deals made the Expert network. Details on the network, the losses and the data:
+[docs/NETWORK_AND_TRAINING.md](docs/NETWORK_AND_TRAINING.md); every result of that run:
+[docs/EXPERIMENTS_2026-12.md](docs/EXPERIMENTS_2026-12.md).
+
+Feature encoding uses `konter/rl/fastfeat.py`: card sets as bitmasks, bit-identical to the original
+(`features.encode_reference`, checked by `tests/test_fastfeat.py`), which makes the search ~1.6x faster on the GPU.
+
+### Web version
+
+```powershell
+.venv\Scripts\python web\export_nets.py           # checkpoints -> web/*.json (fp16)
+.venv\Scripts\python -m http.server -d web 8010     # then open http://localhost:8010
+```
+
+Pushing changes in `web/` to `main` publishes them on GitHub Pages. The Expert files are only downloaded
+when a game uses Expert.
 
 ### Comparing bots
 
@@ -107,4 +151,5 @@ against the previous generation and against the start network.
 ```
 
 Bot specs: `heuristic`, `random`, `dmc:<checkpoint>`, `search:<checkpoint>[:worlds][~bonus][@<belief checkpoint>]`. Every deal is
-played twice with the same cards and swapped seats, so card luck cancels out.
+played twice with the same cards and swapped seats, so card luck cancels out. Differences of a few hundredths
+per deal need ~20,000 deals (networks alone) or ~4,000 deals (with search) to show.

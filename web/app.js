@@ -474,7 +474,7 @@ async function showNewGameModal() {
   openModal(`<h2>${T.newGameTitle}</h2><p class="muted">…</p>`);
   let bots = [];
   try { bots = await api('/api/bots'); } catch (e) { bots = [{ id: 'heuristic', label: 'Regelen' }]; }
-  const opts = bots.map((b) => `<option value="${b.id}">${b.label}</option>`).join('');
+  const opts = bots.map((b) => `<option value="${b.id}"${b.id === 'search' ? ' selected' : ''}>${b.label}</option>`).join('');
   openModal(`
     <h2>${T.newGameTitle}</h2>
     <p class="muted">${T.goal}</p>
@@ -484,10 +484,13 @@ async function showNewGameModal() {
     <select id="selOpp">${opts}</select>
     <label class="check"><input type="checkbox" id="chkCount" ${countPref() ? 'checked' : ''}> ${T.countYourself}</label>
     <p class="muted">${T.countYourselfHint}</p>
+    <p class="muted warn" id="expertHint" hidden>${T.expertHint}</p>
     <div class="actions">
       ${state ? `<button class="btn secondary" id="btnCancel">✕</button>` : ''}
       <button class="btn" id="btnStart">${T.start}</button>
     </div>`);
+  const expertCheck = () => { $('#expertHint').hidden = $('#selPartner').value !== 'expert' && $('#selOpp').value !== 'expert'; };
+  $('#selPartner').onchange = expertCheck; $('#selOpp').onchange = expertCheck; expertCheck();
   if (state) $('#btnCancel').onclick = closeModal;
   $('#btnStart').onclick = async () => {
     const partner = $('#selPartner').value, opponent = $('#selOpp').value;

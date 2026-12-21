@@ -186,6 +186,7 @@ header {
 .modal .big.win { color: #2e7d32; }
 .modal .big.lose { color: #b71c1c; }
 .modal .muted { color: #6b6455; font-size: 13px; }
+.modal .muted.warn { color: #9a3b12; }
 
 .modal.wide { max-width: 760px; }
 .modal { max-height: 92vh; overflow-y: auto; }

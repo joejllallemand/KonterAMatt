@@ -36,6 +36,9 @@ def main():
     ap.add_argument("--eps", type=float, default=0.05, help="exploration rate (start)")
     ap.add_argument("--eps-end", type=float, default=0.02)
     ap.add_argument("--lr", type=float, default=3e-4)
+    ap.add_argument("--lr-end", type=float, default=1e-5,
+                    help="cosine decay of the learning rate to this value over the time budget; the end of a run "
+                         "at a constant rate is noisy (decay/averaging gave +0.10 match points per deal)")
     ap.add_argument("--batch", type=int, default=4096)
     ap.add_argument("--reuse", type=float, default=2.0, help="avg times each sample is trained on")
     ap.add_argument("--buffer-iters", type=int, default=4)
@@ -105,6 +108,8 @@ def main():
     while time.time() - t0 < budget:
         frac = min(1.0, (time.time() - t0) / budget)
         eps = args.eps + (args.eps_end - args.eps) * frac
+        for g in opt.param_groups:
+            g["lr"] = args.lr_end + 0.5 * (args.lr - args.lr_end) * (1 + math.cos(math.pi * frac))
         model.eval()
         tg = time.time()
         out = run_deals(args.deals_per_iter, model, agents_for_deal, eps=eps, device=device,

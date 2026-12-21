@@ -15,3 +15,7 @@ distill_r2/
 
 # Validation runs (tools/validate_search_bonus.bat)
 validation/
+
+# Expert-iteration search data and training runs (large, local only)
+data/
+runs/
