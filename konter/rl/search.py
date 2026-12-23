@@ -225,15 +225,57 @@ def early_stop_worlds(matrix: np.ndarray, net_pick: int, bonus: float, z: float,
     return worlds
 
 
+def prune_pick(matrix: np.ndarray, net_pick: int, bonus: float, z: float,
+               w_min: int = EARLY_MIN, step: int = EARLY_STEP) -> tuple[int, int]:
+    """Drop clearly losing moves early: after `w_min` worlds and then every `step` worlds, a move
+    that is behind the leader (bonus included) by more than `z` standard errors of the per-world
+    difference is no longer played out. Returns (picked action index, rollouts used), as if the
+    search had really stopped playing out the dropped moves."""
+    worlds, n = matrix.shape
+    active = list(range(n))
+    work = 0
+    done = 0                                   # worlds played out by all active moves so far
+    w = min(w_min, worlds)
+    while True:
+        work += (w - done) * len(active)
+        done = w
+        if len(active) == 1 or w >= worlds:
+            break
+        sub = matrix[:w, active]
+        m = sub.mean(axis=0)
+        if net_pick in active:
+            m[active.index(net_pick)] += bonus
+        lead = int(np.argmax(m))
+        d = sub[:, lead:lead + 1] - sub
+        se = d.std(axis=0, ddof=1) / np.sqrt(w)
+        gap = m[lead] - m
+        keep = [a for j, a in enumerate(active)
+                if j == lead or not (gap[j] > z * se[j] or (se[j] == 0 and gap[j] > 0))]
+        active = keep
+        w = min(w + step, worlds)
+    m = matrix[:done, active].mean(axis=0)
+    if net_pick in active:
+        m[active.index(net_pick)] += bonus
+    return active[int(np.argmax(m))], work
+
+
 def search_action(model, info: InfoState, n_worlds: int, rng: random.Random,
                   device: str = "cpu", belief=None, mix: float = 0.25,
                   prior_bonus: float = PRIOR_BONUS, record: list | None = None,
-                  early_z: float = 0.0) -> int:
+                  early_z: float = 0.0, prune_z: float = 0.0,
+                  trick1_worlds: int | None = None, search_calls: bool = False) -> int:
     """Search pick. If `record` is a list, a compact description of what other search variants
     (fewer worlds, other bonus values) would have picked is appended (see decision_record).
     With `early_z` > 0 the pick uses only the worlds up to the early stop (see early_stop_worlds;
     all worlds are still computed here, which gives the same picks as really stopping)."""
-    per_world = [] if (record is not None or early_z > 0) else None
+    if (trick1_worlds is not None and info.trick_no == 0
+            and not (search_calls and info.phase == PHASE_CALL)):
+        if trick1_worlds <= 0:                 # first trick: the network alone
+            with torch.no_grad():
+                x = torch.from_numpy(encode(info, list(info.legal))).to(device)
+                return info.legal[int(torch.argmax(model(x)))]
+        n_worlds = trick1_worlds
+    per_world = [] if (record is not None or early_z > 0 or prune_z > 0) else None
     legal, values, worlds = search_values(model, info, n_worlds, rng, device,
                                           belief=belief, mix=mix, per_world=per_world)
     with torch.no_grad():
@@ -241,6 +283,9 @@ def search_action(model, info: InfoState, n_worlds: int, rng: random.Random,
         net_pick = int(torch.argmax(model(x)))
     if worlds == 0:
         return legal[net_pick]
+    if prune_z > 0:
+        pick, _ = prune_pick(per_world[0], net_pick, prior_bonus, prune_z)
+        return legal[pick]
     if early_z > 0:
         used = early_stop_worlds(per_world[0], net_pick, prior_bonus, early_z)
         values = per_world[0][:used].mean(axis=0)
