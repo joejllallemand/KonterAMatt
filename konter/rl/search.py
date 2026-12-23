@@ -193,12 +193,47 @@ def search_values(model, info: InfoState, n_worlds: int, rng: random.Random,
 PRIOR_BONUS = 0.2
 
 
+# Early stop: check after EARLY_MIN worlds and then every EARLY_STEP worlds; stop as soon as the
+# leading move (bonus included) is ahead of every other move by more than `z` standard errors of
+# the per-world difference (the moves are compared in the same worlds, so the difference is much
+# less noisy than each value). Saves battery on phones; z = 0 disables it.
+EARLY_MIN = 12
+EARLY_STEP = 6
+EARLY_STATS = {"decisions": 0, "worlds": 0, "full": 0, "rows": 0, "rows_full": 0}
+
+
+def early_stop_worlds(matrix: np.ndarray, net_pick: int, bonus: float, z: float,
+                      w_min: int = EARLY_MIN, step: int = EARLY_STEP) -> int:
+    """Number of worlds (prefix of `matrix`, worlds x actions) after which the search stops."""
+    worlds = matrix.shape[0]
+    if z <= 0 or matrix.shape[1] < 2:
+        return worlds
+    cum = np.cumsum(matrix, axis=0)
+    cum2 = None
+    w = w_min
+    while w < worlds:
+        m = cum[w - 1] / w
+        m[net_pick] += bonus
+        lead = int(np.argmax(m))
+        d = matrix[:w, lead:lead + 1] - matrix[:w]          # per-world difference to the leader
+        gap = m[lead] - m                                     # includes the bonus
+        se = d.std(axis=0, ddof=1) / np.sqrt(w)
+        others = np.arange(matrix.shape[1]) != lead
+        if np.all((gap[others] > z * se[others]) | ((se[others] == 0) & (gap[others] >= 0))):
+            return w
+        w += step
+    return worlds
+
+
 def search_action(model, info: InfoState, n_worlds: int, rng: random.Random,
                   device: str = "cpu", belief=None, mix: float = 0.25,
-                  prior_bonus: float = PRIOR_BONUS, record: list | None = None) -> int:
+                  prior_bonus: float = PRIOR_BONUS, record: list | None = None,
+                  early_z: float = 0.0) -> int:
     """Search pick. If `record` is a list, a compact description of what other search variants
-    (fewer worlds, other bonus values) would have picked is appended (see decision_record)."""
-    per_world = [] if record is not None else None
+    (fewer worlds, other bonus values) would have picked is appended (see decision_record).
+    With `early_z` > 0 the pick uses only the worlds up to the early stop (see early_stop_worlds;
+    all worlds are still computed here, which gives the same picks as really stopping)."""
+    per_world = [] if (record is not None or early_z > 0) else None
     legal, values, worlds = search_values(model, info, n_worlds, rng, device,
                                           belief=belief, mix=mix, per_world=per_world)
     with torch.no_grad():
@@ -206,6 +241,15 @@ def search_action(model, info: InfoState, n_worlds: int, rng: random.Random,
         net_pick = int(torch.argmax(model(x)))
     if worlds == 0:
         return legal[net_pick]
+    if early_z > 0:
+        used = early_stop_worlds(per_world[0], net_pick, prior_bonus, early_z)
+        values = per_world[0][:used].mean(axis=0)
+        st = EARLY_STATS
+        st["decisions"] += 1
+        st["worlds"] += used
+        st["full"] += worlds
+        st["rows"] += used * len(legal)
+        st["rows_full"] += worlds * len(legal)
     values = values.copy()
     values[net_pick] += prior_bonus
     pick = int(np.argmax(values))

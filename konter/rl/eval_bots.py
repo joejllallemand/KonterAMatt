@@ -3,7 +3,7 @@
   python -m konter.rl.eval_bots --a search:checkpoints/best.pt --b dmc:checkpoints/best.pt --deals 2000
   python -m konter.rl.eval_bots --a search:checkpoints/best.pt:80 --b heuristic
 
-Bot specs: heuristic | random | dmc:<checkpoint> | search:<checkpoint>[:worlds][~bonus][@<belief checkpoint>]
+Bot specs: heuristic | random | dmc:<checkpoint> | search:<checkpoint>[:worlds][~bonus][!early-stop z][@<belief checkpoint>]
 
 Long runs: add --save results.jsonl (resumable: rerun the same command to continue) and
 optionally --stop-file STOP (the run ends cleanly once that file exists).
@@ -36,6 +36,10 @@ def make_bot(spec: str, seed: int = 0, device: str = "cpu"):
     if kind == "search":
         # search:<ckpt>[:worlds][~bonus][@<belief ckpt>]   (bonus: see search.PRIOR_BONUS)
         rest, _, belief = rest.partition("@")
+        early = 0.0
+        head, _, tail = rest.rpartition("!")
+        if head and re.fullmatch(r"\d+(\.\d+)?", tail):
+            rest, early = head, float(tail)
         bonus = None
         head, _, tail = rest.rpartition("~")
         if head and re.fullmatch(r"\d+(\.\d+)?", tail):
@@ -45,7 +49,7 @@ def make_bot(spec: str, seed: int = 0, device: str = "cpu"):
         if head and tail.isdigit():
             path, worlds = head, int(tail)
         return SearchBot(path, worlds=worlds, device=device, seed=seed,
-                         belief_path=belief or None, prior_bonus=bonus)
+                         belief_path=belief or None, prior_bonus=bonus, early_z=early)
     raise ValueError(spec)
 
 

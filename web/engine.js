@@ -785,8 +785,9 @@ class SearchBot extends DMCBot {
   // On a phone the number of sampled worlds is limited by time instead of fixed at 100.
   // priorBonus: the network's own favourite gets this head start (reward units) before the search may
   // override it, so sampling noise cannot pick clearly bad moves in close spots (rl/search.py PRIOR_BONUS).
-  constructor(maxWorlds = 100, budgetMs = 2500, mix = 0.25, priorBonus = 0.2, nets = NETS) {
+  constructor(maxWorlds = 100, budgetMs = 2500, mix = 0.25, priorBonus = 0.2, nets = NETS, earlyZ = EARLY_Z) {
     super(nets); this.maxWorlds = maxWorlds; this.budgetMs = budgetMs; this.mix = mix; this.priorBonus = priorBonus;
+    this.earlyZ = earlyZ;
   }
   act(info) {
     if (info.legal.length === 1) return info.legal[0];
@@ -795,31 +796,60 @@ class SearchBot extends DMCBot {
     if (info.phase === PHASE_TRUMP) return super.act(info);
     const legal = info.legal.slice(), team = info.seat % 2;
     const probs = this.nets.belief ? cardProbs(info, this.nets.belief) : null;
+    const netPick = argmax(this.q_values(info));
     const total = new Array(legal.length).fill(0);
+    const rows = [];                      // per world: reward of every legal move
     const t0 = Date.now();
-    let worlds = 0, tries = 0;
+    let worlds = 0, tries = 0, early = false;
     const BATCH = 6;
     while (tries < this.maxWorlds && (worlds < 6 || Date.now() - t0 < this.budgetMs)) {
-      const sims = [], idx = [];
+      const sims = [], idx = [], start = rows.length;
       for (let b = 0; b < BATCH && tries < this.maxWorlds; b++, tries++) {
         const w = sampleWorld(info, Math.random, probs === null || Math.random() < this.mix ? null : probs);
         if (!w) continue;
         worlds++;
+        rows.push(new Array(legal.length).fill(0));
         legal.forEach((a, k) => { const d = dealFromWorld(info, w); d.step(a); sims.push(d); idx.push(k); });
       }
       rollout(sims, this.nets.q);
       sims.forEach((d, i) => {
         const r = d.result;
-        total[idx[i]] += rewardOf(r, team) + 0.1 * (r.team_points[team] - r.team_points[1 - team]) / 40;
+        const v = rewardOf(r, team) + 0.1 * (r.team_points[team] - r.team_points[1 - team]) / 40;
+        total[idx[i]] += v;
+        rows[start + Math.floor(i / legal.length)][idx[i]] = v;
       });
+      if (this.earlyZ > 0 && worlds >= EARLY_MIN && clearLeader(rows, total, netPick, this.priorBonus, this.earlyZ)) {
+        early = true;
+        break;
+      }
     }
     PERF.record({ trick: info.trick_no, phase: info.phase, worlds, ms: Date.now() - t0,
-      capped: tries >= this.maxWorlds, budget: this.budgetMs, max: this.maxWorlds });
-    const netPick = argmax(this.q_values(info));
+      capped: tries >= this.maxWorlds, early, budget: this.budgetMs, max: this.maxWorlds });
     if (!worlds) return legal[netPick];
     total[netPick] += this.priorBonus * worlds;   // totals are sums over worlds
     return legal[argmax(total)];
   }
+}
+
+// Early stop (rl/search.py early_stop_worlds): the search ends once the leading move (head start
+// included) is ahead of every other move by more than z standard errors of the per-world
+// difference. Most decisions are clear long before 100 worlds; this roughly halves the battery use.
+const EARLY_MIN = 12;
+const EARLY_Z = 2;
+function clearLeader(rows, total, netPick, bonus, z) {
+  const w = rows.length, n = total.length;
+  const m = total.map((t, k) => t / w + (k === netPick ? bonus : 0));
+  const lead = argmax(m);
+  for (let k = 0; k < n; k++) {
+    if (k === lead) continue;
+    let s = 0, s2 = 0;
+    for (const r of rows) { const d = r[lead] - r[k]; s += d; s2 += d * d; }
+    const varD = (s2 - s * s / w) / (w - 1);
+    const se = Math.sqrt(Math.max(0, varD) / w);
+    const gap = m[lead] - m[k];
+    if (se === 0 ? gap < 0 : gap <= z * se) return false;
+  }
+  return true;
 }
 
 // ================================================================== session (server/app.py)
