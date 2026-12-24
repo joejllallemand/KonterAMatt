@@ -5,8 +5,8 @@ the CPU. Rules and input encoding follow konter/engine.py and konter/rl/fastfeat
 (tests/test_gpu_engine.py checks the encoding bit for bit and the play-outs move for move).
 
 Only the call and card-play phases exist here (trump is always chosen before a search starts).
-A batch is created from CPU Deal objects (GBatch.from_deals) or from one public position plus
-sampled hidden hands (GBatch.from_worlds).
+A batch is created from CPU Deal objects (GBatch.from_deals); konter/rl/gpu_search.py replaces the
+hidden hands by sampled ones and runs whole searches.
 """
 from __future__ import annotations
 
@@ -407,21 +407,50 @@ class GBatch:
 
 
 @torch.no_grad()
-def rollout(model, g: GBatch, max_rows: int = 400_000):
+def greedy_actions(model, g: GBatch, max_rows: int = 400_000):
+    """The Q-network's move for every deal (forced moves without asking the network)."""
+    act, valid = g.slots()
+    pick = valid.long().argmax(1)
+    need = (valid.sum(1) > 1).nonzero().squeeze(1)
+    if len(need):
+        sub = g.take(need)
+        b, k, X = sub.encode_rows(act[need], valid[need])
+        q = torch.full((sub.B, K), -float("inf"), device=g.device)
+        for s in range(0, len(b), max_rows):
+            e = s + max_rows
+            q[b[s:e], k[s:e]] = model(X[s:e]).float().reshape(-1)
+        pick[need] = q.argmax(1)
+    return act.gather(1, pick[:, None]).squeeze(1)
+
+
+MAX_STEPS = 40                                       # at most 24 cards + 4 calls
+
+
+@torch.no_grad()
+def rollout(model, g: GBatch):
     """Finish every deal greedily with the Q-network (in place), like search.rollout."""
-    for _ in range(40):                               # at most 24 cards + 4 calls
+    for _ in range(MAX_STEPS):
         if not bool((g.phase != PH_DONE).any()):
             return g
-        act, valid = g.slots()
-        pick = valid.long().argmax(1)                 # forced moves need no network
-        need = (valid.sum(1) > 1).nonzero().squeeze(1)
-        if len(need):
-            sub = g.take(need)
-            b, k, X = sub.encode_rows(act[need], valid[need])
-            q = torch.full((sub.B, K), -float("inf"), device=g.device)
-            for s in range(0, len(b), max_rows):
-                e = s + max_rows
-                q[b[s:e], k[s:e]] = model(X[s:e]).float().reshape(-1)
-            pick[need] = q.argmax(1)
-        g.step(act.gather(1, pick[:, None]).squeeze(1))
+        g.step(greedy_actions(model, g))
+    raise RuntimeError("play-out did not finish")
+
+
+@torch.no_grad()
+def rollout_rewards(model, g: GBatch, team, shaping: float = 0.1):
+    """Finish every deal like rollout() and return the reward of `team` (B,) per deal. Finished
+    deals are removed from the batch on the way, so deals of different length can be mixed."""
+    out = torch.zeros(g.B, dtype=torch.float64, device=g.device)
+    where = torch.arange(g.B, device=g.device)       # original index of every deal still in g
+    for _ in range(MAX_STEPS):
+        live = g.phase != PH_DONE
+        n = int(live.sum())
+        if n < 0.8 * g.B:
+            fin = (~live).nonzero().squeeze(1)
+            out[where[fin]] = g.take(fin).rewards(team[where[fin]], shaping)
+            if n == 0:
+                return out
+            keep = live.nonzero().squeeze(1)
+            g, where = g.take(keep), where[keep]
+        g.step(greedy_actions(model, g))
     raise RuntimeError("play-out did not finish")
