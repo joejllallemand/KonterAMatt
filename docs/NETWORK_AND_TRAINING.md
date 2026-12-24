@@ -198,7 +198,7 @@ test set. The playing-strength numbers below are the real yardstick.
 | Network | KI vs production | KI+ vs production (100 worlds) |
 |---|---|---|
 | g3_all (standard size) | +0.166 +- 0.008 | +0.085 +- 0.018 |
-| g3_all_wide (wide) | +0.189 +- 0.009 | not measured yet |
+| g3_all_wide (wide) | +0.189 +- 0.009 | not measured; +0.012 +- 0.009 vs g3_all with search |
 
 The expert's extra strength as KI is clear. As KI+ on a phone it has a cost: each network call is
 ~3.6x more work, so within the same 2.5-second budget it can sample fewer card distributions.
@@ -207,14 +207,16 @@ On this PC a search decision took ~2.0 s for the expert and ~1.1 s for normal KI
 ## 7. Limits and what would help next
 - The search still beats the network by +0.236 per deal (it was +0.351). A 4th round added nothing,
   so more rounds with the same settings have flattened.
-- The targets are noisy: 32 sampled distributions per decision. More distributions per decision
-  would give cleaner targets.
+- The targets were noisy: 32 sampled distributions per decision. A test with 128 (24 Dec 2026) gained +0.02 for the
+  network alone and nothing measurable with search ([EXPERIMENTS_2026-12.md](EXPERIMENTS_2026-12.md), follow-up).
 - The wider network gained more as data grew (+0.039 over g3), so network size is starting to matter.
 
 ## 8. Running it yourself
 ```powershell
 # 1) search data from the current network (resumable; ~75 min per 60,000 deals on 14 cores + GPU)
 .venv\Scripts\python -m konter.rl.gen_search --net checkpoints\expert.pt --belief checkpoints\belief_expert.pt --deals 60000 --first-id 3000000 --out data\gen4
+#    faster and with cleaner targets when an NVIDIA GPU is available (same files, ~31 min):
+.venv\Scripts\python -m konter.rl.gen_search_gpu --net checkpoints\expert.pt --belief checkpoints\belief_expert.pt --deals 60000 --first-id 5000000 --worlds 128 --out data\gen5
 # 2) train on all rounds kept so far
 .venv\Scripts\python -m konter.rl.dist_train --data data\gen1,data\gen2,data\gen3,data\gen4 --init checkpoints\expert.pt --epochs 6 --out runs\next
 # 3) a belief network for the new network

@@ -160,6 +160,7 @@ bots (12,000 deals in ~10 minutes on an RTX 4080 instead of ~90) and it leaves t
 It plays thousands of games side by side and runs rules, input encoding, card sampling and play-outs as
 tensors (`gpu_engine.py`, `gpu_search.py`); details and validation in [docs/GPU_EVALUATION.md](docs/GPU_EVALUATION.md).
 
-Bot specs: `heuristic`, `random`, `dmc:<checkpoint>`, `search:<checkpoint>[:worlds][~bonus][@<belief checkpoint>]`. Every deal is
-played twice with the same cards and swapped seats, so card luck cancels out. Differences of a few hundredths
-per deal need ~20,000 deals (networks alone) or ~4,000 deals (with search) to show.
+Bot specs: `heuristic`, `random`, `dmc:<checkpoint>`, `search:<checkpoint>[:worlds][~bonus][!early z][#t1=0,calls=search,prune=<z>][@<belief checkpoint>]`
+(`!` and `#` = cheaper search variants, see [docs/SEARCH_SPEED.md](docs/SEARCH_SPEED.md)). Every deal is
+played twice with the same cards and swapped seats, so card luck cancels out. One standard error is ~0.007 per deal
+with 20,000 deals (networks alone) and ~0.009 with 12,000 deals (with search); trust differences above two of them.

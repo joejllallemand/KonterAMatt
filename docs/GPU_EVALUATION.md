@@ -44,6 +44,7 @@ Whole matches against the full Expert search, same deals in both programs:
 `eval_gpu.choose` / `worlds_for`; `test_same_choice_as_search_action` compares both.
 
 ## Next steps
-- `gen_search.py` (training data for expert iteration) spends its time on the same play-outs. Moving it to
-  `search_matrices` should speed it up similarly: more worlds per decision, i.e. cleaner training targets.
+- Done: `gen_search_gpu.py` makes the training data for expert iteration with the same parts and writes the same files as
+  `gen_search.py`. 60,000 deals with 128 worlds per decision took 31 minutes (33 deals/s); `gen_search.py` managed
+  ~13.5 deals/s with 32 worlds. What it brought: [EXPERIMENTS_2026-12.md](EXPERIMENTS_2026-12.md), follow-up.
 - The GPU is now the limit. Half precision for the network would be the next thing to try.

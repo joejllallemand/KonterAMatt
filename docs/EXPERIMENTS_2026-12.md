@@ -174,6 +174,24 @@ The improvement carries over to the default bot, compressed as expected (KI gain
 more so with fewer worlds (phones). The network closed about a third of its gap to the search, so
 further rounds of expert iteration still have room.
 
+## Follow-up, 24 Dec 2026: cleaner targets and the wide network with search
+60,000 new deals from the Expert network with **128 instead of 32 worlds per decision** (`gen_search_gpu.py`,
+31 minutes), then three trainings with the same recipe. All tests are against Expert (g3_all), on duplicate deals.
+
+| Network | Trained on | Without search (40,000 deals) | With 100-world search |
+|---|---|---|---|
+| expert_wide (existing g3_all_wide) | rounds 1-3 | - | +0.012 +- 0.009 (12,000 deals) |
+| n5_new (4x512) | new data only | +0.022 +- 0.005 | +0.010 +- 0.010 (12,000) |
+| n5_all (4x512) | new data + rounds 1-4 | +0.023 +- 0.005 | +0.006 +- 0.006 (36,000) |
+| n5_wide (4x1024) | new data + rounds 1-4 | +0.046 +- 0.005 | +0.012 +- 0.007 (24,000) |
+
+- Cleaner targets do help the plain network, a little: +0.02, where a 4th round with 32 worlds gave nothing.
+- With search, all four results are positive but none is clearly above zero. The search already corrects most of what a slightly
+  better network would. **No new network was adopted**; Expert stays g3_all.
+- All search tests used the existing belief network (`belief_expert.pt`); none was retrained for the new networks.
+- Expert's level is now mostly set by the search, not by the network. A better network mainly matters where there is
+  no search ("Einfach") or a smaller one.
+
 ## Files
 | Path | What |
 |---|---|

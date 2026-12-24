@@ -41,7 +41,8 @@ So z = 2 halves the search work (and roughly the battery use while bots think) f
 of ~0.023 match points per deal. For scale: Expert beats Medium by +0.085 per deal. On phones that
 cannot reach 100 worlds within 2.5 s anyway, both the saving and the loss are smaller.
 
-Untested next step: z = 3 (~64% of the work, 99.5% same moves), expected smaller loss.
+Follow-up (24 Dec 2026): z = 3 combined with "no search for first-trick cards" costs Expert only 0.003 +- 0.004 at ~41%
+of the work, less than z = 2 alone. All later results: [SEARCH_SPEED.md](SEARCH_SPEED.md).
 
 Reproduce:
 ```
