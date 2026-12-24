@@ -192,6 +192,36 @@ further rounds of expert iteration still have room.
 - Expert's level is now mostly set by the search, not by the network. A better network mainly matters where there is
   no search ("Einfach") or a smaller one.
 
+## Follow-up, 24 Dec 2026: smarter play-outs (no gain, dropped)
+**Question.** After the first move, the search lets the plain network play all four players. If the network misses a
+good reply, it misses it in every world, and more worlds only make the same wrong rating more precise. Would ratings
+from better play-outs be better training targets? A cheap test first: does a search with better play-outs play better?
+
+**What was tested** (`konter/rl/gpu_smart.py`). In every play-out, the players of the next two turns choose with their own
+16-world search, from trick 3 on, knowing only their own simulated hand and the public cards. Tricks 1-2 stay with the
+network, because a small search is worse than none there ([SEARCH_SPEED.md](SEARCH_SPEED.md), "Small searches by trick").
+Everything else is the normal 100-world Expert search.
+
+| Against Expert | Deals | Result per deal |
+|---|---|---|
+| next two players search | 11,112 (of 12,000 planned) | **-0.003 +- 0.009** |
+| next one player searches | not run | - |
+
+- **No gain.** The match was stopped by hand shortly before the end; the missing deals cannot change the picture.
+  A gain of up to about 0.015 per deal cannot be excluded.
+- **Expensive:** the match took ~1 h 45 min instead of the usual 8-14 min. 300 plain worlds instead of 100 gain
+  +0.020 +- 0.006 for much less.
+- **No training data was made with it.** The rule set beforehand: a search that does not play better is unlikely to teach the
+  network much. That training step itself was not tested.
+- The test covers the next two turns, 16 worlds, trick 3 and later. Stronger inner searches or more turns were not tried.
+- With the 128-world result above, both ways to better targets (less noise, less bias) brought nothing clear for Expert.
+  More worlds remain the clearest gain.
+
+Reproduce (resumable; works only in `eval_gpu`):
+```
+.venv\Scripts\python -m konter.rl.eval_gpu --a "search:checkpoints/expert.pt:100~0.2#inner=16,plies=2,from=3@checkpoints/belief_expert.pt" --b "search:checkpoints/expert.pt:100~0.2@checkpoints/belief_expert.pt" --deals 12000 --games 2048 --max-sims 200000 --save experiments/smart/p2.jsonl
+```
+
 ## Files
 | Path | What |
 |---|---|

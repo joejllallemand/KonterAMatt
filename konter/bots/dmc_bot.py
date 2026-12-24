@@ -41,12 +41,15 @@ class SearchBot(DMCBot):
                  seed: int | None = None, belief_path: str | None = None, mix: float = 0.25,
                  prior_bonus: float | None = None, early_z: float = 0.0,
                  prune_z: float = 0.0, trick1_worlds: int | None = None,
-                 search_calls: bool = False):
+                 search_calls: bool = False, inner_worlds: int = 0,
+                 inner_plies: int = 2, inner_from: int = 3):
         super().__init__(checkpoint_path, device)
         self.early_z = early_z
         self.prune_z = prune_z
         self.trick1_worlds = trick1_worlds
         self.search_calls = search_calls
+        # smarter play-outs (rl/gpu_smart.py), only with eval_gpu
+        self.inner_worlds, self.inner_plies, self.inner_from = inner_worlds, inner_plies, inner_from
         import random
         from ..rl.search import PRIOR_BONUS
         self.worlds = worlds
@@ -68,6 +71,8 @@ class SearchBot(DMCBot):
             return forced
         if info.phase == PHASE_TRUMP or self.worlds <= 0:
             return super().act(info)
+        if self.inner_worlds > 0:
+            raise NotImplementedError('smarter play-outs (inner=...) only work in konter.rl.eval_gpu')
         from ..rl.search import search_action
         return search_action(self.model, info, self.worlds, self.rng, self.device,
                              belief=self.belief, mix=self.mix, prior_bonus=self.prior_bonus,

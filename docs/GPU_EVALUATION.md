@@ -19,6 +19,8 @@ all processor cores were at 100% while the GPU was at ~35%.
   (worlds x moves) ratings of many decisions.
 - `eval_gpu.py`: plays e.g. 2,048 games side by side, collects all waiting decisions, and applies the
   options of the bot specs (`choose`, `worlds_for`).
+- `gpu_smart.py`: experiment with smarter play-outs (option `#inner=16,plies=2,from=3`). It brought no gain, see
+  [EXPERIMENTS_2026-12.md](EXPERIMENTS_2026-12.md). There is no CPU version; `eval_bots` refuses the option.
 
 `sample_owners` draws from the same distribution as `search.sample_world`. That function deals card by card and
 backtracks when it gets stuck. This is the same as choosing only among seats that leave the rest solvable, which

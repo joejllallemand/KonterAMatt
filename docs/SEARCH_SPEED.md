@@ -65,7 +65,7 @@ choice is then rated with worlds 101-500, which it has not seen. "Loss" is per d
 | network alone, no search | 0.24 - 0.26 | 0% | 90% |
 
 What this shows:
-- **A small search is worse than none.** 20 worlds in trick 1 cost ten times more than using the network alone:
+- **A small search is worse than none in trick 1** (later tricks: see the next section). 20 worlds in trick 1 cost ten times more than using the network alone:
   with few worlds the noise overrules a good network. Reduce the search by stopping when the answer is clear,
   not by fixing a lower number.
 - **Dropping losing moves early** is no better than the early stop at the same work, and combining the two adds nothing.
@@ -75,6 +75,23 @@ What this shows:
   playing the deal out.
 
 Matches and benchmark agree where both exist (network alone: 0.25 in both).
+
+## Small searches by trick
+Same benchmark (90,179 decisions), split by trick: gain over the network alone, points per deal for one team, with
+the usual head start of 0.2. Standard errors are at most 0.004 per row and 0.007 for the whole deal.
+
+| | 8 worlds | 16 | 30 | 50 | 100 |
+|---|---|---|---|---|---|
+| Matt/Konter calls | -0.028 | -0.014 | -0.006 | -0.002 | +0.002 |
+| trick 1 | -0.111 | -0.064 | -0.034 | -0.012 | +0.004 |
+| trick 2 | -0.050 | -0.006 | +0.020 | +0.036 | +0.049 |
+| trick 3 | +0.006 | +0.041 | +0.061 | +0.069 | +0.078 |
+| trick 4 | +0.047 | +0.067 | +0.078 | +0.082 | +0.085 |
+| trick 5 | +0.028 | +0.032 | +0.035 | +0.037 | +0.038 |
+| whole deal | -0.108 | +0.056 | +0.154 | +0.209 | +0.256 |
+
+A small search hurts while most cards are hidden and helps from trick 3 on. The likely reason: early in the deal the
+results differ a lot from world to world, and the network already plays well there.
 
 ## Browser engine in WebAssembly (branch `wasm-simd`)
 `web/engine.js` contains a small SIMD kernel for the network's hidden layers (assembled by `tools/wasm_mlp.js`)
@@ -109,6 +126,7 @@ The strength tests have no time limit. On a slow phone the 2.5 s limit can cut t
 # benchmark data on the GPU (~600 MB each), then the tables above
 .venv\Scripts\python -m tools.search_benchmark --deals 5000 --out data\searchbench
 .venv\Scripts\python -m tools.search_bench_score --data data\searchbench
+.venv\Scripts\python -m tools.search_bench_by_trick --data data\searchbench
 .venv\Scripts\python -m tools.search_benchmark2 --deals 5000 --out data\searchbench2
 .venv\Scripts\python -m tools.search_bench2_score --data data\searchbench2
 # a match: options after "!" (early stop) and "#" (t1 = worlds in trick 1, calls=search, prune=z)

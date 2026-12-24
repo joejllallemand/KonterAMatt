@@ -37,7 +37,8 @@ def make_bot(spec: str, seed: int = 0, device: str = "cpu"):
         # search:<ckpt>[:worlds][~bonus][@<belief ckpt>]   (bonus: see search.PRIOR_BONUS)
         rest, _, belief = rest.partition("@")
         # options after '#': t1=<worlds in trick 1, 0 = network only>, calls=search (t1 not for
-        # the Matt/Konter calls), prune=<z>
+        # the Matt/Konter calls), prune=<z>; only in eval_gpu: inner=<worlds>, plies=<turns>,
+        # from=<trick> (smarter play-outs, see gpu_smart.py)
         rest, _, opts = rest.partition("#")
         opt = dict(o.split("=") for o in opts.split(",") if o)
         early = 0.0
@@ -56,7 +57,9 @@ def make_bot(spec: str, seed: int = 0, device: str = "cpu"):
                          belief_path=belief or None, prior_bonus=bonus, early_z=early,
                          prune_z=float(opt.get("prune", 0)),
                          trick1_worlds=int(opt["t1"]) if "t1" in opt else None,
-                         search_calls=opt.get("calls") == "search")
+                         search_calls=opt.get("calls") == "search",
+                         inner_worlds=int(opt.get("inner", 0)),
+                         inner_plies=int(opt.get("plies", 2)), inner_from=int(opt.get("from", 3)))
     raise ValueError(spec)
 
 

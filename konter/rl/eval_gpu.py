@@ -14,6 +14,7 @@ import json
 import os
 import random
 import time
+from functools import partial
 
 import numpy as np
 import torch
@@ -22,6 +23,7 @@ from ..engine import Deal, PHASE_CALL, PHASE_TRUMP, match_call_rule
 from .eval_bots import make_bot, _load_saved, _summary
 from .features import encode
 from .gpu_search import search_matrices
+from .gpu_smart import smart_matrices
 from .search import early_stop_worlds, prune_pick
 
 
@@ -76,7 +78,11 @@ def decide(bot, deals, gen, device, max_sims):
     pick = [l[n] for l, n in zip(legals, net)]
     todo = [j for j, i in enumerate(infos) if worlds_for(bot, i) > 0]
     if todo:
-        ms = search_matrices(bot.model, bot.belief, [deals[j] for j in todo], [infos[j] for j in todo],
+        smart = getattr(bot, "inner_worlds", 0) > 0
+        search = search_matrices if not smart else partial(
+            smart_matrices, inner=bot.inner_worlds, plies=bot.inner_plies, min_trick=bot.inner_from,
+            bonus=bot.prior_bonus)
+        ms = search(bot.model, bot.belief, [deals[j] for j in todo], [infos[j] for j in todo],
                              [legals[j] for j in todo], [worlds_for(bot, infos[j]) for j in todo], gen,
                              device, mix=bot.mix, max_sims=max_sims)
         for j, m in zip(todo, ms):
