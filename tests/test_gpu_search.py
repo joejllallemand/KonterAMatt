@@ -163,3 +163,39 @@ def test_same_deals_as_eval_bots(monkeypatch):
     for i in range(20):
         d = eval_gpu.make_deal(i)
         assert made[2 * i] == made[2 * i + 1] == (d.dealer, d.full_hands)
+
+
+def test_training_data_same_as_gen_search():
+    """gen_search_gpu writes the same deals and file format; targets agree within sampling noise."""
+    import os
+    if DEV == "cpu" or not os.path.exists("checkpoints/expert.pt"):
+        return
+    from konter.rl import gen_search
+    from konter.rl.gen_search_gpu import play_part
+    gen_search._init("checkpoints/expert.pt", "checkpoints/belief_expert.pt", DEV)
+    ids = list(range(9_000_000, 9_000_012))
+    A = gen_search._job((ids, 40, 0.0, 0.25))
+    gen = torch.Generator(DEV).manual_seed(4)
+    B = play_part(gen_search._W["model"], gen_search._W["belief"], ids, 200, 0.0, 0.25, gen, DEV)
+    for x, y in zip(A[:3], B[:3]):
+        assert x.dtype == y.dtype and x.shape[1:] == y.shape[1:]
+    assert len(B[0]) == len(B[1]) == len(B[2]) and B[2].max() + 1 == len(B[3])
+    assert [g[:3] for g in A[4]] == [g[:3] for g in B[4]]                  # same dealer and cards
+    for gid, dealer, hands, actions in B[4]:                               # the record replays exactly
+        d = Deal(dealer, hands=hands)
+        for k, a in enumerate(actions):
+            for j, (g2, n, m) in enumerate(B[3]):
+                if g2 == gid and n == k:
+                    from konter.rl.features import encode
+                    assert m == len(d.legal_actions())
+                    assert (B[0][B[2] == j] == encode(d.info(d.current), d.legal_actions()).astype(np.float16)).all()
+            d.step(a)
+        assert d.done
+    diffs, a_dec = [], {(g, n): j for j, (g, n, _) in enumerate(A[3])}
+    acts = {g[0]: g[3] for g in A[4]}
+    actsb = {g[0]: g[3] for g in B[4]}
+    for j, (g, n, m) in enumerate(B[3]):
+        if (g, n) in a_dec and acts[g][:n] == actsb[g][:n]:                # same position in both runs
+            diffs.append(B[1][B[2] == j] - A[1][A[2] == a_dec[(g, n)]])
+    diffs = np.concatenate(diffs)
+    assert len(diffs) > 60 and abs(diffs.mean()) < 0.12 and np.abs(diffs).max() < 1.6, (len(diffs), diffs.mean(), np.abs(diffs).max())

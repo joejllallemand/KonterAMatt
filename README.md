@@ -150,6 +150,16 @@ when a game uses Expert.
 .venv\Scripts\python -m konter.rl.eval_bots --a search:checkpoints\best.pt --b dmc:checkpoints\best.pt --deals 2000
 ```
 
+**With an NVIDIA GPU use `eval_gpu` instead**: same bots, deals and `--save` files, ~10x faster for searching
+bots (12,000 deals in ~10 minutes on an RTX 4080 instead of ~90) and it leaves the processor free.
+
+```powershell
+.venv\Scripts\python -m konter.rl.eval_gpu --a "search:checkpoints/expert.pt:100~0.2!2@checkpoints/belief_expert.pt" --b "search:checkpoints/expert.pt:100~0.2@checkpoints/belief_expert.pt" --deals 12000 --games 2048 --max-sims 200000 --save runs\x.jsonl
+```
+
+It plays thousands of games side by side and runs rules, input encoding, card sampling and play-outs as
+tensors (`gpu_engine.py`, `gpu_search.py`); details and validation in [docs/GPU_EVALUATION.md](docs/GPU_EVALUATION.md).
+
 Bot specs: `heuristic`, `random`, `dmc:<checkpoint>`, `search:<checkpoint>[:worlds][~bonus][@<belief checkpoint>]`. Every deal is
 played twice with the same cards and swapped seats, so card luck cancels out. Differences of a few hundredths
 per deal need ~20,000 deals (networks alone) or ~4,000 deals (with search) to show.
