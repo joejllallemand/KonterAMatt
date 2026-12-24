@@ -19,8 +19,8 @@ of them can be chance. For scale: Expert beats Medium by 0.085, and Expert witho
 4. **Medium needs the first-trick search.** With both rules it loses 0.029 +- 0.006, so `phone-light` gives Medium only the
    early stop (-0.015 +- 0.007). Its network is weaker, so the search has more to correct.
 5. **More worlds make Expert stronger:** 300 instead of 100 gain +0.020 +- 0.006, more than any retrained network did with
-   search. **Open:** the lighter rules with up to 300 worlds in the faster engine could be both quicker and stronger than
-   today's app. That test was started and stopped before it had results; its strength and speed are unknown.
+   search. With the lighter rules, up to 300 worlds
+   gives +0.007 +- 0.006: no clear gain over today's Expert, at about the same search time per deal as the full 100.
 
 ## Matches
 | Variant (Expert) | Deals | Result per deal | Work |
@@ -36,6 +36,7 @@ of them can be chance. For scale: Expert beats Medium by 0.085, and Expert witho
 | the same for Medium, against full Medium | 24,000 | -0.029 +- 0.006 | ~41% * |
 | only early stop z 3 for Medium, against full Medium | 24,000 | -0.015 +- 0.007 | ~77% * |
 | **300 worlds instead of 100**, no other change | 24,000 | **+0.020 +- 0.006** | 300% |
+| lighter rules (trick-1 cards without search, early stop z 3), up to 300 worlds | 24,000 | +0.007 +- 0.006 | ~91% * |
 
 \* search time measured in the browser engine over 40 deals (Expert with both rules: 39%); the other values come from the benchmark below.
 
@@ -90,12 +91,18 @@ In the real app in headless Chrome, full matches with save and restore at all th
 Medium with its lighter rule: 113 ms on average, slowest 832 ms.
 Network outputs differ from JavaScript by at most ~4e-6. **Not tried on a real phone yet.**
 
-## Next step
-```powershell
-# strength of the lighter rules with up to 300 worlds against today's Expert (24,000 deals)
-.venv\Scripts\python -m konter.rl.eval_gpu --a "search:checkpoints/expert.pt:300~0.2!3#t1=0,calls=search@checkpoints/belief_expert.pt" --b "search:checkpoints/expert.pt:100~0.2@checkpoints/belief_expert.pt" --deals 24000 --games 2048 --max-sims 200000 --save runs\light300.jsonl
-```
-Then measure the time per move in the browser engine, and try the result on a real phone.
+## Time per move with more worlds
+WebAssembly engine in Node on the PC, Expert, 40 deals, four searching players, with a GPU match running alongside:
+
+| Search | Per deal | Median searched move | 95% below | Slowest |
+|---|---|---|---|---|
+| full, 100 worlds | 3.9 s | 173 ms | 717 ms | 940 ms |
+| lighter rules, up to 100 | 1.5 s | 39 ms | 405 ms | 491 ms |
+| lighter rules, up to 200 | 2.6 s | 49 ms | 760 ms | 1,081 ms |
+| lighter rules, up to 300 | 3.5 s | 35 ms | 1,217 ms | 1,501 ms |
+| full, 300 worlds | 11.6 s | 497 ms | 2,215 ms | 2,527 ms |
+
+The strength tests have no time limit. On a slow phone the 2.5 s limit can cut the hardest moves short.
 
 ## Reproduce
 ```powershell
